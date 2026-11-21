@@ -1,7 +1,9 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { apiRequest, parseJsonResponse } from "@/features/nutrition/http";
 
-const STORAGE_KEY = "nutriai.settings.v1";
-
+/**
+ * Perfil del usuario: nombre y objetivos diarios. Vive en la tabla `profiles`
+ * del servidor; la app no guarda copia en el dispositivo.
+ */
 export type UserSettings = {
   name: string;
   dailyCalorieGoal: number;
@@ -40,19 +42,20 @@ export function normalizeSettings(raw: unknown): UserSettings {
   };
 }
 
-export async function loadSettings(): Promise<UserSettings> {
-  try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
-    return raw ? normalizeSettings(JSON.parse(raw)) : DEFAULT_SETTINGS;
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
+/** Lee el perfil del servidor (`GET /profiles/me`). */
+export async function fetchSettings(): Promise<UserSettings> {
+  return normalizeSettings(
+    parseJsonResponse(await apiRequest("GET", "/profiles/me")),
+  );
 }
 
+/** Guarda el perfil en el servidor (`PATCH /profiles/me`) y devuelve lo guardado. */
 export async function saveSettings(
   settings: UserSettings,
 ): Promise<UserSettings> {
-  const normalized = normalizeSettings(settings);
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
-  return normalized;
+  return normalizeSettings(
+    parseJsonResponse(
+      await apiRequest("PATCH", "/profiles/me", normalizeSettings(settings)),
+    ),
+  );
 }

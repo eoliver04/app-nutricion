@@ -12,21 +12,29 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AnalysisOverview } from "@/components/nutrition/AnalysisOverview";
-import { FoodAnalysisList } from "@/components/nutrition/FoodAnalysisList";
+import {
+  FoodAnalysisList,
+  type GramsEditor,
+} from "@/components/nutrition/FoodAnalysisList";
 import { ScreenHeader } from "@/components/screen-header";
+import { PrimaryButton } from "@/components/ui/primary-button";
 import { BottomTabInset, MaxContentWidth } from "@/constants/theme";
 import { analyzeFood } from "@/features/nutrition/api";
+import {
+  applyGrams,
+  formatGrams,
+  parseGrams,
+} from "@/features/nutrition/edit";
 import {
   pickFoodPhoto,
   takeFoodPhoto,
 } from "@/features/nutrition/image-picker";
-import { persistImage } from "@/features/nutrition/prepare-image";
 import {
-  createAnalysisId,
-  deleteAnalysis,
-  getAnalysis,
-  saveAnalysis,
-} from "@/features/nutrition/storage";
+  deleteMeal,
+  getMeal,
+  saveMeal,
+} from "@/features/nutrition/meals-api";
+import { toSavedAnalysis } from "@/features/nutrition/use-saved-analyses";
 import type {
   NutritionImage,
   SavedAnalysis,
@@ -54,6 +62,12 @@ type ScreenState = {
 
 const IDLE: ScreenState = { current: null, previewUri: null, busy: false };
 
+/** Gramos que el usuario está editando, ligados al análisis en pantalla. */
+type GramsDraft = { id: string; values: string[] };
+
+const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : "Inténtalo de nuevo en unos segundos.";
+
 const first = (value: string | string[] | undefined): string | undefined =>
   Array.isArray(value) ? value[0] : value;
 
@@ -70,14 +84,27 @@ function showAnalysisError(error: unknown) {
   );
 }
 
-async function analyzeAndSave(
+/**
+ * Analiza la foto y devuelve un borrador: vive solo en esta pantalla hasta
+ * que el usuario pulsa «Guardar comida» (sin `mealId` todavía).
+ */
+async function analyzeDraft(
   image: NutritionImage,
   signal: AbortSignal,
 ): Promise<SavedAnalysis> {
   const analysis = await analyzeFood(image, { signal });
-  const id = createAnalysisId();
-  const storedUri = await persistImage(image.uri, id);
-  return saveAnalysis({ id, analysis, imageUri: storedUri });
+  const now = new Date();
+  return {
+    id: `draft-${now.getTime()}`,
+    createdAt: now.toISOString(),
+    analysis,
+  };
+}
+
+/** Comida guardada en el servidor. */
+async function openMeal(mealId: string): Promise<SavedAnalysis | null> {
+  const meal = await getMeal(mealId);
+  return meal ? toSavedAnalysis(meal) : null;
 }
 
 export default function AnalysisScreen() {
@@ -109,6 +136,8 @@ export default function AnalysisScreen() {
 
   const [state, setState] = useState<ScreenState>(IDLE);
   const [settledRequestId, setSettledRequestId] = useState<string>();
+  const [draft, setDraft] = useState<GramsDraft | null>(null);
+  const [saving, setSaving] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -121,18 +150,19 @@ export default function AnalysisScreen() {
 
     const task: Promise<SavedAnalysis | null> =
       navJob.kind === "open"
-        ? getAnalysis(navJob.id)
-        : analyzeAndSave(navJob.image, controller.signal);
+        ? openMeal(navJob.id)
+        : analyzeDraft(navJob.image, controller.signal);
 
     task
       .then((saved) => {
         if (controller.signal.aborted) return;
         if (!saved) {
-          Alert.alert("Análisis no encontrado", "Puede que lo hayas borrado.");
+          Alert.alert("Comida no encontrada", "Puede que la hayas borrado.");
         }
         setState({
           current: saved,
-          previewUri: saved?.imageUri ?? null,
+          // La foto no se guarda: solo se ve la del análisis recién hecho.
+          previewUri: navJob.kind === "analyze" ? navJob.image.uri : null,
           busy: false,
         });
       })
@@ -159,9 +189,9 @@ export default function AnalysisScreen() {
     abortRef.current = controller;
     setState({ current: null, previewUri: image.uri, busy: true });
     try {
-      const saved = await analyzeAndSave(image, controller.signal);
+      const saved = await analyzeDraft(image, controller.signal);
       if (controller.signal.aborted) return;
-      setState({ current: saved, previewUri: saved.imageUri, busy: false });
+      setState({ current: saved, previewUri: image.uri, busy: false });
     } catch (error: unknown) {
       if (controller.signal.aborted) return;
       showAnalysisError(error);
@@ -197,8 +227,16 @@ export default function AnalysisScreen() {
 
   const handleDelete = () => {
     if (!current) return;
+    const { mealId } = current;
+    // Un borrador no está guardado en ningún sitio: basta con salir.
+    if (!mealId) {
+      setState(IDLE);
+      setDraft(null);
+      router.replace("/");
+      return;
+    }
     Alert.alert(
-      "Eliminar análisis",
+      "Eliminar comida",
       "Se quitará del historial y del resumen diario.",
       [
         { text: "Cancelar", style: "cancel" },
@@ -206,7 +244,12 @@ export default function AnalysisScreen() {
           text: "Eliminar",
           style: "destructive",
           onPress: async () => {
-            await deleteAnalysis(current.id);
+            try {
+              await deleteMeal(mealId);
+            } catch (error: unknown) {
+              Alert.alert("No se pudo eliminar", errorMessage(error));
+              return;
+            }
             setState(IDLE);
             router.replace("/");
           },
@@ -215,7 +258,75 @@ export default function AnalysisScreen() {
     );
   };
 
-  const analysis = current?.analysis;
+  // Una comida ya guardada en el servidor no se edita; un análisis sin
+  // confirmar muestra los nutrientes reescalados a los gramos que se escriben.
+  const isSaved = Boolean(current?.mealId);
+  const gramsTexts = useMemo(
+    () =>
+      current && draft?.id === current.id
+        ? draft.values
+        : (current?.analysis.foods.map((food) => formatGrams(food.grams)) ?? []),
+    [current, draft],
+  );
+  const invalidGrams = useMemo(
+    () =>
+      new Set(
+        gramsTexts.flatMap((text, index) =>
+          parseGrams(text) === null ? [index] : [],
+        ),
+      ),
+    [gramsTexts],
+  );
+  const analysis = useMemo(
+    () =>
+      current && !isSaved
+        ? applyGrams(current.analysis, gramsTexts)
+        : current?.analysis,
+    [current, gramsTexts, isSaved],
+  );
+  const canSave = !isSaved && (analysis?.foods.length ?? 0) > 0;
+
+  const editor: GramsEditor | undefined =
+    current && canSave
+      ? {
+          values: gramsTexts,
+          invalid: invalidGrams,
+          onChange: (index, text) =>
+            setDraft({
+              id: current.id,
+              values: gramsTexts.map((value, i) => (i === index ? text : value)),
+            }),
+        }
+      : undefined;
+
+  const handleSave = async () => {
+    if (!current || !analysis || saving) return;
+    if (invalidGrams.size > 0) {
+      Alert.alert(
+        "Revisa los gramos",
+        "Escribe un número entre 0 y 2000 en cada alimento.",
+      );
+      return;
+    }
+    setSaving(true);
+    try {
+      const meal = await saveMeal(analysis.foods, current.createdAt);
+      // La pantalla pasa a mostrar lo que calculó y guardó el servidor.
+      const saved: SavedAnalysis = {
+        id: meal.mealId,
+        mealId: meal.mealId,
+        createdAt: current.createdAt,
+        analysis: meal.analysis,
+      };
+      setState((previous) => ({ ...previous, current: saved }));
+      setDraft(null);
+    } catch (error: unknown) {
+      Alert.alert("No se pudo guardar la comida", errorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const totals = analysis?.totals;
   const hasResult = current !== null;
   const showEmpty = !isLoading && !hasResult && !previewUri;
@@ -227,6 +338,9 @@ export default function AnalysisScreen() {
         paddingBottom: insets.bottom + BottomTabInset + 32,
       }}
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
     >
       <View style={[styles.container, { maxWidth: MaxContentWidth }]}>
         <ScreenHeader title="Análisis del plato" />
@@ -349,7 +463,13 @@ export default function AnalysisScreen() {
                 {analysis?.foods.length ?? 0} elementos
               </Text>
             </View>
-            <FoodAnalysisList foods={analysis?.foods ?? []} />
+            <FoodAnalysisList foods={analysis?.foods ?? []} editor={editor} />
+            {canSave ? (
+              <Text style={[styles.editHint, { color: colors.textSecondary }]}>
+                Corrige los gramos si hace falta antes de guardar. Pon 0 para
+                quitar un alimento.
+              </Text>
+            ) : null}
 
             {analysis && analysis.foods.length > 0 ? (
               <View
@@ -383,6 +503,21 @@ export default function AnalysisScreen() {
             ) : null}
 
             <View style={styles.footerActions}>
+              {canSave ? (
+                <PrimaryButton
+                  label="Guardar comida"
+                  onPress={() => void handleSave()}
+                  loading={saving}
+                />
+              ) : null}
+              {isSaved ? (
+                <Text
+                  style={[styles.savedNote, { color: colors.primary }]}
+                  accessibilityLiveRegion="polite"
+                >
+                  ✓ Guardada en tu historial
+                </Text>
+              ) : null}
               <Pressable
                 onPress={handleCamera}
                 style={({ pressed }) => [
@@ -400,10 +535,14 @@ export default function AnalysisScreen() {
                 onPress={handleDelete}
                 style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
                 accessibilityRole="button"
-                accessibilityLabel="Eliminar este análisis del historial"
+                accessibilityLabel={
+                  isSaved
+                    ? "Eliminar esta comida del historial"
+                    : "Descartar este análisis sin guardarlo"
+                }
               >
                 <Text style={[styles.deleteText, { color: colors.danger }]}>
-                  Eliminar del historial
+                  {isSaved ? "Eliminar del historial" : "Descartar análisis"}
                 </Text>
               </Pressable>
             </View>
@@ -559,6 +698,8 @@ const styles = StyleSheet.create({
   insightTitle: { fontSize: 13, fontWeight: "800" },
   insightText: { fontSize: 11, lineHeight: 16, marginTop: 4 },
   footerActions: { marginTop: 24, gap: 12 },
+  editHint: { fontSize: 11, lineHeight: 16, marginTop: 10, paddingHorizontal: 4 },
+  savedNote: { fontSize: 13, fontWeight: "700", textAlign: "center" },
   deleteButton: { alignItems: "center", paddingVertical: 12 },
   deleteText: { fontSize: 13, fontWeight: "700" },
   pressed: { opacity: 0.8 },

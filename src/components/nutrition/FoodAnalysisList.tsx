@@ -1,9 +1,24 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 
 import type { NutritionFood } from "@/features/nutrition/types";
 import { useAppColors } from "@/hooks/use-app-colors";
 
-export function FoodAnalysisList({ foods }: { foods: NutritionFood[] }) {
+/** Edición de gramos: un texto por alimento, en el mismo orden que `foods`. */
+export type GramsEditor = {
+  values: string[];
+  onChange: (index: number, text: string) => void;
+  /** Índices cuyo texto no es un número de gramos válido. */
+  invalid: ReadonlySet<number>;
+};
+
+export function FoodAnalysisList({
+  foods,
+  editor,
+}: {
+  foods: NutritionFood[];
+  /** Si se pasa, los gramos de cada alimento se pueden editar. */
+  editor?: GramsEditor;
+}) {
   const colors = useAppColors();
 
   if (foods.length === 0) {
@@ -21,7 +36,7 @@ export function FoodAnalysisList({ foods }: { foods: NutritionFood[] }) {
     <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
       {foods.map((food, index) => (
         <View
-          key={`${food.name}-${food.fdcId ?? index}`}
+          key={`${index}-${food.name}`}
           style={[
             styles.row,
             index < foods.length - 1 && {
@@ -37,9 +52,36 @@ export function FoodAnalysisList({ foods }: { foods: NutritionFood[] }) {
           </View>
           <View style={styles.main}>
             <Text style={[styles.name, { color: colors.text }]}>{food.name}</Text>
-            <Text style={[styles.weight, { color: colors.textSecondary }]}>
-              {Math.round(food.grams)}g · {Math.round(food.calories)} kcal
-            </Text>
+            {editor ? (
+              <View style={styles.editRow}>
+                <TextInput
+                  value={editor.values[index] ?? ""}
+                  onChangeText={(text) => editor.onChange(index, text)}
+                  keyboardType="decimal-pad"
+                  inputMode="decimal"
+                  returnKeyType="done"
+                  selectTextOnFocus
+                  maxLength={6}
+                  style={[
+                    styles.gramsInput,
+                    {
+                      color: colors.text,
+                      borderColor: editor.invalid.has(index)
+                        ? colors.danger
+                        : colors.border,
+                    },
+                  ]}
+                  accessibilityLabel={`Gramos de ${food.name}`}
+                />
+                <Text style={[styles.unit, { color: colors.textSecondary }]}>
+                  g · {Math.round(food.calories)} kcal
+                </Text>
+              </View>
+            ) : (
+              <Text style={[styles.weight, { color: colors.textSecondary }]}>
+                {Math.round(food.grams)}g · {Math.round(food.calories)} kcal
+              </Text>
+            )}
             {food.usdaMatch ? (
               <Text
                 style={[styles.match, { color: colors.textSecondary }]}
@@ -82,6 +124,18 @@ const styles = StyleSheet.create({
   main: { flex: 1, marginLeft: 12 },
   name: { fontSize: 13, fontWeight: "700" },
   weight: { fontSize: 11, marginTop: 4 },
+  unit: { fontSize: 11 },
+  editRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
+  gramsInput: {
+    minWidth: 58,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "center",
+  },
   match: { fontSize: 10, marginTop: 3 },
   macros: { alignItems: "flex-end" },
   macro: { fontSize: 10, marginTop: 3 },

@@ -10,16 +10,20 @@ import { ScanActions } from "@/components/nutrition/ScanActions";
 import { BottomTabInset, MaxContentWidth } from "@/constants/theme";
 import { analysesForDay, sumTotals } from "@/features/nutrition/summary";
 import { useSavedAnalyses } from "@/features/nutrition/use-saved-analyses";
+import { useToday } from "@/features/nutrition/use-today";
 import { useUserSettings } from "@/features/profile/use-user-settings";
 import { useAppColors } from "@/hooks/use-app-colors";
 
 export default function HomeScreen() {
   const colors = useAppColors();
   const insets = useSafeAreaInsets();
-  const { analyses } = useSavedAnalyses();
+  const { analyses, error } = useSavedAnalyses();
   const { settings } = useUserSettings();
 
-  const today = useMemo(() => analysesForDay(analyses), [analyses]);
+  // El resumen es solo de hoy: a las 00:00 `now` cambia y vuelve a cero sin
+  // tocar la base de datos (las comidas de días anteriores siguen en el historial).
+  const now = useToday();
+  const today = useMemo(() => analysesForDay(analyses, now), [analyses, now]);
   const todayTotals = useMemo(() => sumTotals(today), [today]);
 
   return (
@@ -39,6 +43,14 @@ export default function HomeScreen() {
           mealsCount={today.length}
         />
         <ScanActions />
+        {error ? (
+          <Text
+            style={[styles.loadError, { color: colors.danger }]}
+            accessibilityLiveRegion="polite"
+          >
+            No se pudo actualizar el historial: {error}
+          </Text>
+        ) : null}
         <HistoryList analyses={analyses} />
         <Text
           style={[styles.footerAction, { color: colors.textSecondary }]}
@@ -55,6 +67,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
   container: { width: "100%", alignSelf: "center", paddingHorizontal: 20 },
+  loadError: { fontSize: 12, lineHeight: 17, marginBottom: 12 },
   footerAction: {
     textAlign: "center",
     fontSize: 12,

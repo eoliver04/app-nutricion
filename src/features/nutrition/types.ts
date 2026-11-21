@@ -34,12 +34,16 @@ export type NutritionImage = {
   mimeType?: string | null;
 };
 
-/** Análisis guardado en el dispositivo. */
+/**
+ * Comida en pantalla: o bien guardada en el servidor (`mealId` presente), o
+ * bien un análisis recién hecho que el usuario aún no ha confirmado.
+ */
 export type SavedAnalysis = {
+  /** Id de la comida en el servidor, o uno provisional si es un borrador. */
   id: string;
-  /** Fecha ISO 8601 del análisis. */
+  /** Fecha ISO 8601 de la comida. */
   createdAt: string;
-  /** URI local de la foto, o `null` si no se pudo conservar. */
-  imageUri: string | null;
   analysis: NutritionAnalysis;
+  /** Id de la comida en el servidor. Ausente mientras no se haya guardado. */
+  mealId?: string;
 };

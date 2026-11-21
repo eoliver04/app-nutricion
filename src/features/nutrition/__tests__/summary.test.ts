@@ -14,7 +14,6 @@ import type { SavedAnalysis } from "../types";
 const saved = (createdAt: string, calories: number): SavedAnalysis => ({
   id: createdAt,
   createdAt,
-  imageUri: null,
   analysis: {
     foods: [],
     totals: { calories, protein: 10.25, carbohydrates: 20.5, fat: 5.05 },

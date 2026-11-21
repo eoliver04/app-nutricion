@@ -1,6 +1,4 @@
-import { Directory, File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
-import { Platform } from "react-native";
 
 import type { NutritionImage } from "./types";
 
@@ -49,36 +47,5 @@ export async function prepareImage(
     };
   } catch {
     return image;
-  }
-}
-
-/**
- * Copia la foto al directorio de documentos para que sobreviva a la limpieza
- * de caché del sistema. En web devuelve la URI tal cual.
- */
-export async function persistImage(
-  uri: string,
-  id: string,
-): Promise<string | null> {
-  if (Platform.OS === "web") return uri;
-  try {
-    const directory = new Directory(Paths.document, "analyses");
-    if (!directory.exists) directory.create({ intermediates: true });
-    const destination = new File(directory, `${id}.jpg`);
-    await new File(uri).copy(destination, { overwrite: true });
-    return destination.uri;
-  } catch {
-    return uri;
-  }
-}
-
-/** Borra la foto persistida de un análisis. Ignora errores. */
-export function removePersistedImage(uri: string | null): void {
-  if (!uri || Platform.OS === "web") return;
-  try {
-    const file = new File(uri);
-    if (file.exists) file.delete();
-  } catch {
-    // La foto ya no existe o no es nuestra; no bloqueamos el borrado.
   }
 }

@@ -19,11 +19,11 @@ import { BottomTabInset, MaxContentWidth } from "@/constants/theme";
 import { signOut } from "@/features/auth/auth-api";
 import { useSession } from "@/features/auth/use-session";
 import { checkBackend, getBaseUrl, type BackendCheck } from "@/features/nutrition/api";
-import { clearAnalyses } from "@/features/nutrition/storage";
 import {
   normalizeSettings,
   type UserSettings,
 } from "@/features/profile/settings";
+import { clearLegacyLocalData } from "@/features/profile/local-data";
 import { useUserSettings } from "@/features/profile/use-user-settings";
 import { useAppColors } from "@/hooks/use-app-colors";
 
@@ -63,11 +63,11 @@ function useAccountName(): string {
 export default function ProfileScreen() {
   const colors = useAppColors();
   const insets = useSafeAreaInsets();
-  const { settings, isLoading, update } = useUserSettings();
+  const { settings, isLoading, error, update } = useUserSettings();
   const accountName = useAccountName();
 
-  // Un único nombre en toda la pantalla: el editable. Si aún no se ha
-  // guardado ninguno en el dispositivo, arrancamos con el de la cuenta.
+  // Un único nombre en toda la pantalla: el editable. Si el perfil aún no
+  // tiene nombre, arrancamos con el de la cuenta.
   const initialSettings = useMemo(
     () => (settings.name ? settings : { ...settings, name: accountName }),
     [settings, accountName],
@@ -89,6 +89,15 @@ export default function ProfileScreen() {
           <ScreenHeader title="Mi perfil" showBack={false} />
           {isLoading ? (
             <ActivityIndicator color={colors.primary} style={styles.loader} />
+          ) : error ? (
+            // Sin datos del servidor no se muestra el formulario: guardar
+            // encima los valores por defecto pisaría los objetivos reales.
+            <Text
+              style={[styles.loadError, { color: colors.danger }]}
+              accessibilityLiveRegion="polite"
+            >
+              No se pudo cargar tu perfil: {error}
+            </Text>
           ) : (
             <ProfileForm
               key={initialSettings.name}
@@ -130,8 +139,11 @@ function ProfileForm({
       );
       setDraft(toDraft(saved));
       Alert.alert("Guardado", "Tus objetivos se han actualizado.");
-    } catch {
-      Alert.alert("Error", "No se pudieron guardar los ajustes.");
+    } catch (error: unknown) {
+      Alert.alert(
+        "No se pudieron guardar los ajustes",
+        error instanceof Error ? error.message : "Inténtalo de nuevo.",
+      );
     } finally {
       setIsSaving(false);
     }
@@ -139,16 +151,16 @@ function ProfileForm({
 
   const handleClearHistory = () => {
     Alert.alert(
-      "Borrar historial",
-      "Se eliminarán todos los análisis guardados en este dispositivo. Esta acción no se puede deshacer.",
+      "Borrar datos antiguos del dispositivo",
+      "Se eliminarán los análisis, objetivos y fotos que versiones anteriores de la app guardaron en este dispositivo. Tu cuenta, tus comidas y tus objetivos actuales no se tocan.",
       [
         { text: "Cancelar", style: "cancel" },
         {
           text: "Borrar",
           style: "destructive",
           onPress: async () => {
-            await clearAnalyses();
-            Alert.alert("Historial borrado");
+            await clearLegacyLocalData();
+            Alert.alert("Datos antiguos borrados");
           },
         },
       ],
@@ -212,8 +224,8 @@ function ProfileForm({
       <Text style={[styles.sectionTitle, { color: colors.text }]}>Datos</Text>
       <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
         <Text style={[styles.hint, { color: colors.textSecondary }]}>
-          Tus análisis y objetivos se guardan solo en este dispositivo. Las fotos
-          se envían al servidor únicamente para analizarlas.
+          Tus comidas y tus objetivos se guardan en tu cuenta. Las fotos se
+          envían al servidor únicamente para analizarlas y no se guardan.
         </Text>
       </View>
       <Pressable
@@ -222,7 +234,7 @@ function ProfileForm({
         accessibilityRole="button"
       >
         <Text style={[styles.dangerText, { color: colors.danger }]}>
-          Borrar historial de análisis
+          Borrar datos antiguos del dispositivo
         </Text>
       </Pressable>
     </>
@@ -352,6 +364,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   scroll: { flex: 1 },
   container: { width: "100%", alignSelf: "center", paddingHorizontal: 20 },
+  loadError: { fontSize: 13, lineHeight: 18, marginTop: 24, textAlign: "center" },
   loader: { marginTop: 40 },
   sectionTitle: { fontSize: 18, fontWeight: "800", marginBottom: 12 },
   card: {

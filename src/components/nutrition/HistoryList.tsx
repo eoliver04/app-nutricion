@@ -27,8 +27,8 @@ export function HistoryList({
           </Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
             {analyses.length === 0
-              ? "Tus análisis aparecerán aquí"
-              : `${analyses.length} ${analyses.length === 1 ? "análisis guardado" : "análisis guardados"}`}
+              ? "Tus comidas guardadas aparecerán aquí"
+              : `${analyses.length} ${analyses.length === 1 ? "comida guardada" : "comidas guardadas"}`}
           </Text>
         </View>
       </View>
