@@ -80,7 +80,7 @@ export const AuthInput = forwardRef<AuthInputHandle, AuthInputProps>(function Au
     ? colors.danger
     : isFocused
       ? colors.primary
-      : colors.border;
+      : colors.separator;
   const iconColor = error
     ? colors.danger
     : isFocused
@@ -95,7 +95,7 @@ export const AuthInput = forwardRef<AuthInputHandle, AuthInputProps>(function Au
       <Animated.View
         style={[
           styles.field,
-          { backgroundColor: colors.background, borderColor },
+          { backgroundColor: colors.field, borderColor },
           shakeStyle,
         ]}
       >
@@ -143,7 +143,7 @@ export const AuthInput = forwardRef<AuthInputHandle, AuthInputProps>(function Au
       </Animated.View>
       {error ? (
         <Text
-          style={[styles.error, { color: colors.danger }]}
+          style={[styles.error, { color: colors.dangerText }]}
           accessibilityLiveRegion="polite"
         >
           {error}
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   suffix: { fontSize: 13, fontWeight: "600" },
   field: {
     height: INPUT_HEIGHT,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1.5,
     flexDirection: "row",
     alignItems: "center",
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   icon: { width: 20 },
-  input: { flex: 1, fontSize: 15, fontWeight: "600", height: "100%" },
+  input: { flex: 1, fontSize: 17, height: "100%" },
   eye: { padding: 2 },
-  error: { fontSize: 12, marginTop: 6, marginLeft: 4 },
+  error: { fontSize: 13, marginTop: 6, marginLeft: 4 },
 });

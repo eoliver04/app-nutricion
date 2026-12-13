@@ -74,9 +74,19 @@ function toMealRecord(raw: unknown): MealRecord | null {
   return { mealId: id, eatenAt, analysis };
 }
 
-/** Historial del usuario (`GET /meals`), de la comida más reciente a la más antigua. */
-export async function listMeals(limit: number = 50): Promise<MealRecord[]> {
-  const { status, text } = await request("GET", `/meals?limit=${limit}`);
+/**
+ * Historial del usuario (`GET /meals`), de la comida más reciente a la más
+ * antigua. Con `before` (fecha ISO) devuelve solo las anteriores a ese
+ * momento: es la forma de pedir la página siguiente.
+ */
+export async function listMeals(
+  limit: number = 50,
+  before?: string,
+): Promise<MealRecord[]> {
+  const query = before
+    ? `limit=${limit}&to=${encodeURIComponent(before)}`
+    : `limit=${limit}`;
+  const { status, text } = await request("GET", `/meals?${query}`);
   if (status >= 200 && status < 300) {
     let data: unknown;
     try {

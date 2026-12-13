@@ -1,5 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 
+import { CalorieGauge } from "@/components/nutrition/CalorieGauge";
+import { Fonts, Radius } from "@/constants/theme";
 import { percentOf } from "@/features/nutrition/summary";
 import type { NutritionTotals } from "@/features/nutrition/types";
 import type { UserSettings } from "@/features/profile/settings";
@@ -26,7 +28,7 @@ export function DailySummaryCard({
       color: colors.protein,
     },
     {
-      label: "Carbos",
+      label: "Carbohidratos",
       value: totals.carbohydrates,
       goal: settings.carbsGoal,
       color: colors.carbs,
@@ -44,49 +46,40 @@ export function DailySummaryCard({
       <Text style={[styles.eyebrow, { color: colors.textSecondary }]}>
         RESUMEN DE HOY
       </Text>
-      <Text style={[styles.calories, { color: colors.text }]}>
-        {Math.round(totals.calories)}{" "}
+      <CalorieGauge percent={percent}>
+        <Text style={[styles.calories, { color: colors.caloriesText }]}>
+          {Math.round(totals.calories)}
+          <Text style={styles.unit}> kcal</Text>
+        </Text>
         <Text style={[styles.target, { color: colors.textSecondary }]}>
-          / {settings.dailyCalorieGoal} kcal
+          de {settings.dailyCalorieGoal} kcal
         </Text>
-      </Text>
-      <View
-        style={[styles.track, { backgroundColor: colors.track }]}
-        accessibilityRole="progressbar"
-        accessibilityValue={{ min: 0, max: 100, now: percent }}
-      >
-        <View
-          style={[
-            styles.progress,
-            { width: `${percent}%`, backgroundColor: colors.primary },
-          ]}
-        />
-      </View>
-      <View style={styles.captionRow}>
+      </CalorieGauge>
+      <View style={styles.captions}>
         <Text style={[styles.caption, { color: colors.textSecondary }]}>
-          {mealsCount === 0
-            ? "Aún no has registrado comidas hoy"
-            : `${Math.round(remaining)} kcal restantes · ${mealsCount} ${mealsCount === 1 ? "comida" : "comidas"}`}
+          {Math.round(remaining)} kcal restantes · {mealsCount}{" "}
+          {mealsCount === 1 ? "comida" : "comidas"}
         </Text>
-        <Text style={[styles.captionGreen, { color: colors.primary }]}>
+        <Text style={[styles.percent, { color: colors.textSecondary }]}>
           {percent}% del objetivo
         </Text>
       </View>
       <View style={styles.macroRow}>
         {macros.map((macro) => (
-          <View key={macro.label} style={styles.macro}>
-            <View style={styles.macroTitle}>
-              <View style={[styles.dot, { backgroundColor: macro.color }]} />
-              <Text style={[styles.label, { color: colors.textSecondary }]}>
-                {macro.label}
-              </Text>
-            </View>
+          <View
+            key={macro.label}
+            style={styles.macro}
+            accessible
+            accessibilityLabel={`${macro.label}: ${Math.round(macro.value)} de ${macro.goal} gramos`}
+          >
+            <Text
+              style={[styles.label, { color: colors.textSecondary }]}
+              numberOfLines={1}
+            >
+              {macro.label}
+            </Text>
             <Text style={[styles.value, { color: colors.text }]}>
-              {Math.round(macro.value)}g
-              <Text style={[styles.goal, { color: colors.textSecondary }]}>
-                {" "}
-                / {macro.goal}g
-              </Text>
+              {Math.round(macro.value)}/{macro.goal}g
             </Text>
             <View style={[styles.macroTrack, { backgroundColor: colors.track }]}>
               <View
@@ -107,44 +100,23 @@ export function DailySummaryCard({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 28,
+  card: { borderRadius: Radius.card, padding: 16, marginBottom: 24, gap: 12 },
+  eyebrow: { fontSize: 12, fontWeight: "600", letterSpacing: 0.7 },
+  calories: {
+    fontFamily: Fonts?.rounded,
+    fontSize: 40,
+    lineHeight: 44,
+    fontWeight: "700",
   },
-  eyebrow: { fontSize: 11, fontWeight: "700", letterSpacing: 1 },
-  calories: { fontSize: 28, fontWeight: "800", marginTop: 6 },
-  target: { fontSize: 14, fontWeight: "500" },
-  track: {
-    height: 9,
-    borderRadius: 5,
-    marginTop: 18,
-    overflow: "hidden",
-  },
-  progress: {
-    height: "100%",
-    borderRadius: 5,
-  },
-  captionRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 8,
-    gap: 8,
-  },
-  caption: { fontSize: 11, fontWeight: "600", flexShrink: 1 },
-  captionGreen: { fontSize: 11, fontWeight: "600" },
-  macroRow: { flexDirection: "row", gap: 12, marginTop: 22 },
-  macro: { flex: 1 },
-  macroTitle: { flexDirection: "row", alignItems: "center", gap: 5 },
-  dot: { width: 6, height: 6, borderRadius: 3 },
-  label: { fontSize: 10 },
-  value: { fontSize: 16, fontWeight: "800", marginTop: 5 },
-  goal: { fontSize: 10, fontWeight: "500" },
-  macroTrack: {
-    height: 4,
-    borderRadius: 2,
-    marginTop: 7,
-    overflow: "hidden",
-  },
-  macroProgress: { height: "100%", borderRadius: 2 },
+  unit: { fontSize: 17 },
+  target: { fontSize: 13 },
+  captions: { alignItems: "center", gap: 4 },
+  caption: { fontSize: 15, textAlign: "center" },
+  percent: { fontSize: 13 },
+  macroRow: { flexDirection: "row", gap: 12, marginTop: 4 },
+  macro: { flex: 1, gap: 4 },
+  label: { fontSize: 13 },
+  value: { fontFamily: Fonts?.rounded, fontSize: 17, fontWeight: "700" },
+  macroTrack: { height: 6, borderRadius: 3, overflow: "hidden" },
+  macroProgress: { height: "100%", borderRadius: 3 },
 });

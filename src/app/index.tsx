@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DailySummaryCard } from "@/components/nutrition/DailySummaryCard";
 import { DashboardHeader } from "@/components/nutrition/DashboardHeader";
 import { HistoryList } from "@/components/nutrition/HistoryList";
-import { ScanActions } from "@/components/nutrition/ScanActions";
+import { ScreenBackground } from "@/components/ui/screen-background";
 import { BottomTabInset, MaxContentWidth } from "@/constants/theme";
 import { analysesForDay, sumTotals } from "@/features/nutrition/summary";
 import { useSavedAnalyses } from "@/features/nutrition/use-saved-analyses";
@@ -27,51 +27,60 @@ export default function HomeScreen() {
   const todayTotals = useMemo(() => sumTotals(today), [today]);
 
   return (
-    <ScrollView
-      style={[styles.scroll, { backgroundColor: colors.background }]}
-      contentContainerStyle={{
-        paddingTop: insets.top + 12,
-        paddingBottom: insets.bottom + BottomTabInset + 32,
-      }}
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={[styles.container, { maxWidth: MaxContentWidth }]}>
-        <DashboardHeader name={settings.name} />
-        <DailySummaryCard
-          totals={todayTotals}
-          settings={settings}
-          mealsCount={today.length}
-        />
-        <ScanActions />
-        {error ? (
+    <View style={[styles.flex, { backgroundColor: colors.background }]}>
+      <ScreenBackground />
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={{
+          paddingTop: insets.top + 12,
+          paddingBottom: insets.bottom + BottomTabInset + 32,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.container, { maxWidth: MaxContentWidth }]}>
+          <DashboardHeader name={settings.name} />
+          <DailySummaryCard
+            totals={todayTotals}
+            settings={settings}
+            mealsCount={today.length}
+          />
+          {error ? (
+            <View
+              style={[styles.loadError, { backgroundColor: colors.dangerSoft }]}
+              accessibilityLiveRegion="polite"
+            >
+              <Text style={[styles.loadErrorText, { color: colors.dangerText }]}>
+                No se pudo actualizar el historial: {error}
+              </Text>
+            </View>
+          ) : null}
+          <HistoryList analyses={today} />
           <Text
-            style={[styles.loadError, { color: colors.danger }]}
-            accessibilityLiveRegion="polite"
+            style={[styles.footerAction, { color: colors.textSecondary }]}
+            onPress={() => router.push("/profile")}
+            accessibilityRole="link"
           >
-            No se pudo actualizar el historial: {error}
+            Ajusta tus objetivos desde tu{" "}
+            <Text style={[styles.footerLink, { color: colors.primaryText }]}>
+              perfil
+            </Text>
           </Text>
-        ) : null}
-        <HistoryList analyses={analyses} />
-        <Text
-          style={[styles.footerAction, { color: colors.textSecondary }]}
-          onPress={() => router.push("/profile")}
-          accessibilityRole="link"
-        >
-          Ajusta tus objetivos desde tu perfil
-        </Text>
-      </View>
-    </ScrollView>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
-  container: { width: "100%", alignSelf: "center", paddingHorizontal: 20 },
-  loadError: { fontSize: 12, lineHeight: 17, marginBottom: 12 },
+  flex: { flex: 1 },
+  container: { width: "100%", alignSelf: "center", paddingHorizontal: 16 },
+  loadError: { borderRadius: 16, padding: 12, marginBottom: 16 },
+  loadErrorText: { fontSize: 14, lineHeight: 19, fontWeight: "500" },
   footerAction: {
     textAlign: "center",
-    fontSize: 12,
-    marginTop: 24,
+    fontSize: 13,
+    marginTop: 20,
     paddingBottom: 8,
   },
+  footerLink: { fontWeight: "600" },
 });

@@ -188,6 +188,17 @@ describe("meals-api", () => {
       expect(result[0].analysis.foods[0].name).toBe("Pollo");
     });
 
+    it("pide la página anterior a una fecha con `before`", async () => {
+      respond(200, []);
+
+      await listMeals(100, "2026-11-20T13:00:00.000Z");
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        "http://localhost:3000/meals?limit=100&to=2026-11-20T13%3A00%3A00.000Z",
+        expect.objectContaining({ method: "GET" }),
+      );
+    });
+
     it("ignora elementos sin id o sin fecha válida", async () => {
       respond(200, [
         meal("meal-1", "2026-11-20T13:00:00.000Z"),

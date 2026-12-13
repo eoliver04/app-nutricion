@@ -1,68 +1,61 @@
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { GlassIconButton } from "@/components/ui/glass";
 import { useAppColors } from "@/hooks/use-app-colors";
 
+export function goBackOrHome() {
+  if (router.canGoBack()) {
+    router.back();
+  } else {
+    router.replace("/");
+  }
+}
+
+/** Cabecera sin fondo: botón atrás de cristal opcional y título grande. */
 export function ScreenHeader({
   title,
+  subtitle,
   showBack = true,
 }: {
   title: string;
+  subtitle?: string;
   showBack?: boolean;
 }) {
   const colors = useAppColors();
   const insets = useSafeAreaInsets();
 
-  const handleBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace("/");
-    }
-  };
-
   return (
-    <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+    <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
       {showBack ? (
-        <Pressable
-          onPress={handleBack}
-          style={[styles.back, { backgroundColor: colors.surfaceTint }]}
-          accessibilityRole="button"
-          accessibilityLabel="Volver"
-          hitSlop={8}
-        >
-          <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
-        </Pressable>
-      ) : (
-        <View style={styles.spacer} />
-      )}
+        <View style={styles.buttons}>
+          <GlassIconButton
+            sf="chevron.left"
+            ion="chevron-back"
+            label="Volver"
+            onPress={goBackOrHome}
+          />
+        </View>
+      ) : null}
       <Text
         style={[styles.title, { color: colors.text }]}
         accessibilityRole="header"
       >
         {title}
       </Text>
-      <View style={styles.spacer} />
+      {subtitle ? (
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          {subtitle}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 20,
-  },
-  back: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  backText: { fontSize: 30, lineHeight: 30 },
-  spacer: { width: 40 },
-  title: { fontSize: 17, fontWeight: "800" },
+  header: { marginBottom: 20 },
+  buttons: { flexDirection: "row", marginBottom: 12 },
+  title: { fontSize: 34, fontWeight: "700", letterSpacing: 0.3 },
+  subtitle: { fontSize: 15, marginTop: 4 },
 });

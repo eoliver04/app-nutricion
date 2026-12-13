@@ -20,12 +20,24 @@ export const Colors = {
     primarySoft: "#D7F4E8",
     onPrimarySoft: "#176547",
     surfaceTint: "#F0F8F4",
-    track: "#D6E5DE",
+    track: "#DCDDE2",
     warningBackground: "#FFF5D8",
     warningIconBackground: "#FFE8A2",
     warningText: "#6E4B00",
     warningTextMuted: "#856A2C",
     danger: "#D16054",
+    dangerText: "#B0443A",
+    dangerSoft: "#FBE9E6",
+    primaryText: "#127A53",
+    calories: "#F0785A",
+    caloriesText: "#C9492B",
+    topGradient: "#D5F3E5",
+    separator: "rgba(23, 33, 29, 0.1)",
+    field: "#FFFFFF",
+    glassFallback: "rgba(255, 255, 255, 0.92)",
+    glassSelected: "rgba(255, 255, 255, 0.9)",
+    glassBorder: "rgba(23, 33, 29, 0.08)",
+    scrim: "rgba(0, 0, 0, 0.32)",
     protein: "#36C98F",
     carbs: "#F5B94C",
     fat: "#F27D6B",
@@ -38,17 +50,29 @@ export const Colors = {
     backgroundSelected: "#2E3135",
     border: "rgba(160, 180, 170, 0.2)",
     primary: "#2DBF86",
-    onPrimary: "#06241A",
+    onPrimary: "#00281A",
     onPrimaryMuted: "#0C3326",
     primarySoft: "#163D30",
     onPrimarySoft: "#8CE0BC",
     surfaceTint: "#1B2A24",
-    track: "#2E3A35",
+    track: "#3A3B40",
     warningBackground: "#3A2E0E",
     warningIconBackground: "#5C4612",
     warningText: "#FFE2A0",
     warningTextMuted: "#D9C28A",
-    danger: "#F08A7E",
+    danger: "#D16054",
+    dangerText: "#EE8478",
+    dangerSoft: "#3A1D1A",
+    primaryText: "#2DBF86",
+    calories: "#F0785A",
+    caloriesText: "#F0785A",
+    topGradient: "#0C3325",
+    separator: "rgba(255, 255, 255, 0.12)",
+    field: "#2A2B2F",
+    glassFallback: "rgba(44, 45, 49, 0.94)",
+    glassSelected: "rgba(255, 255, 255, 0.16)",
+    glassBorder: "rgba(255, 255, 255, 0.16)",
+    scrim: "rgba(0, 0, 0, 0.55)",
     protein: "#36C98F",
     carbs: "#F5B94C",
     fat: "#F27D6B",
@@ -89,5 +113,20 @@ export const Spacing = {
   six: 64,
 } as const;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+/** Radios concéntricos: tarjeta > elemento interior; cápsula = alto / 2. */
+export const Radius = {
+  card: 26,
+  inner: 16,
+  sheet: 34,
+  capsule: 26,
+} as const;
+
+/** Alto de la barra de pestañas nativa (sin el área segura). */
+export const TabBarInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+/** Botón flotante «Escanear plato», encima de la barra de pestañas. */
+export const ScanButtonSize = 58;
+export const ScanButtonGap = 14;
+/** Espacio a dejar al final del scroll: barra de pestañas + botón flotante. */
+export const BottomTabInset =
+  Platform.select({ web: 0, default: TabBarInset + ScanButtonGap + ScanButtonSize }) ?? 0;
 export const MaxContentWidth = 800;

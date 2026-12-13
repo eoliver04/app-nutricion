@@ -1,14 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { Image } from "expo-image";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AnalysisOverview } from "@/components/nutrition/AnalysisOverview";
@@ -16,9 +9,20 @@ import {
   FoodAnalysisList,
   type GramsEditor,
 } from "@/components/nutrition/FoodAnalysisList";
-import { ScreenHeader } from "@/components/screen-header";
+import { ScanningPill, ScanningView } from "@/components/nutrition/ScanningView";
+import { goBackOrHome, ScreenHeader } from "@/components/screen-header";
+import { AppIcon } from "@/components/ui/app-icon";
+import { EmptyState } from "@/components/ui/empty-state";
+import { GlassIconButton } from "@/components/ui/glass";
 import { PrimaryButton } from "@/components/ui/primary-button";
-import { BottomTabInset, MaxContentWidth } from "@/constants/theme";
+import { ScreenBackground } from "@/components/ui/screen-background";
+import {
+  BottomTabInset,
+  Fonts,
+  MaxContentWidth,
+  Radius,
+} from "@/constants/theme";
+import { percentOf } from "@/features/nutrition/summary";
 import { analyzeFood } from "@/features/nutrition/api";
 import {
   applyGrams,
@@ -329,378 +333,322 @@ export default function AnalysisScreen() {
 
   const totals = analysis?.totals;
   const hasResult = current !== null;
-  const showEmpty = !isLoading && !hasResult && !previewUri;
+  const bottomPadding = insets.bottom + BottomTabInset + 32;
+
+  if (isLoading) {
+    // Con foto: escaneo a pantalla completa. Sin foto (se abre una comida
+    // guardada): solo la píldora de estado.
+    return previewUri ? (
+      <ScanningView imageUri={previewUri} />
+    ) : (
+      <View style={[styles.flex, { backgroundColor: colors.background }]}>
+        <ScreenBackground />
+        <View style={[styles.centered, { paddingBottom: bottomPadding }]}>
+          <ScanningPill />
+        </View>
+      </View>
+    );
+  }
+
+  if (!hasResult || !current) {
+    return (
+      <View style={[styles.flex, { backgroundColor: colors.background }]}>
+        <ScreenBackground />
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={{ paddingBottom: bottomPadding }}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={[styles.container, { maxWidth: MaxContentWidth }]}>
+            <ScreenHeader title="Análisis" showBack={false} />
+            <View style={styles.emptyWrapper}>
+              <EmptyState
+                sf="camera"
+                ion="camera-outline"
+                title="Aún no has analizado ningún plato"
+                message="Captura una foto de tu comida o selecciona una imagen de la galería para obtener un desglose nutricional completo al instante."
+              >
+                <PrimaryButton
+                  label="Hacer foto"
+                  icon={{ sf: "camera", ion: "camera-outline" }}
+                  onPress={() => void handleCamera()}
+                />
+                <PrimaryButton
+                  variant="secondary"
+                  label="Galería"
+                  icon={{ sf: "photo.on.rectangle", ion: "images-outline" }}
+                  onPress={() => void handleGallery()}
+                />
+              </EmptyState>
+            </View>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  const macroRows = [
+    {
+      label: "Proteínas",
+      grams: totals?.protein ?? 0,
+      goal: settings.proteinGoal,
+      color: colors.protein,
+    },
+    {
+      label: "Carbohidratos",
+      grams: totals?.carbohydrates ?? 0,
+      goal: settings.carbsGoal,
+      color: colors.carbs,
+    },
+    {
+      label: "Grasas",
+      grams: totals?.fat ?? 0,
+      goal: settings.fatGoal,
+      color: colors.fat,
+    },
+  ];
+  const foodCount = analysis?.foods.length ?? 0;
 
   return (
-    <ScrollView
-      style={[styles.scroll, { backgroundColor: colors.background }]}
-      contentContainerStyle={{
-        paddingBottom: insets.bottom + BottomTabInset + 32,
-      }}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      automaticallyAdjustKeyboardInsets
-    >
-      <View style={[styles.container, { maxWidth: MaxContentWidth }]}>
-        <ScreenHeader title="Análisis del plato" />
+    <View style={[styles.flex, { backgroundColor: colors.background }]}>
+      {previewUri ? null : <ScreenBackground />}
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={{ paddingBottom: bottomPadding }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+      >
+        {previewUri ? (
+          <Image
+            source={{ uri: previewUri }}
+            style={styles.photo}
+            contentFit="cover"
+            accessibilityLabel="Foto del plato analizado"
+          />
+        ) : (
+          <View style={{ height: insets.top + 64 }} />
+        )}
 
-        {isLoading ? (
-          <View
-            style={[
-              styles.loadingCard,
-              { backgroundColor: colors.backgroundElement },
-            ]}
-            accessibilityLiveRegion="polite"
-          >
-            <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={[styles.loadingTitle, { color: colors.text }]}>
-              Analizando tu plato con IA...
-            </Text>
-            <Text
-              style={[styles.loadingSubtitle, { color: colors.textSecondary }]}
-            >
-              Identificando alimentos, porciones y valor nutricional
-            </Text>
-          </View>
-        ) : null}
+        <View
+          style={[
+            styles.sheet,
+            { maxWidth: MaxContentWidth },
+            previewUri
+              ? [styles.sheetOverPhoto, { backgroundColor: colors.background }]
+              : null,
+          ]}
+        >
+          {previewUri ? (
+            <View style={[styles.grabber, { backgroundColor: colors.track }]} />
+          ) : null}
 
-        {showEmpty ? (
-          <View
-            style={[
-              styles.emptyCard,
-              { backgroundColor: colors.backgroundElement },
-            ]}
-          >
-            <View
-              style={[styles.emptyIconCircle, { backgroundColor: colors.primarySoft }]}
-            >
-              <Text style={styles.emptyIconText} accessibilityElementsHidden>
-                🥗
-              </Text>
-            </View>
-            <Text style={[styles.emptyTitle, { color: colors.text }]}>
-              Aún no has analizado ningún plato
-            </Text>
-            <Text
-              style={[styles.emptySubtitle, { color: colors.textSecondary }]}
-            >
-              Captura una foto de tu comida o selecciona una imagen de la
-              galería para obtener un desglose nutricional completo al instante.
-            </Text>
-            <View style={styles.emptyActionsRow}>
-              <Pressable
-                onPress={handleCamera}
-                style={({ pressed }) => [
-                  styles.ctaButton,
-                  { backgroundColor: colors.primary },
-                  pressed && styles.pressed,
-                ]}
-                accessibilityRole="button"
+          <AnalysisOverview
+            analysis={analysis}
+            analyzedAt={new Date(current.createdAt)}
+            dailyCalorieGoal={settings.dailyCalorieGoal}
+          />
+
+          {foodCount > 0 ? (
+            <View style={styles.section}>
+              <Text
+                style={[styles.sectionTitle, { color: colors.text }]}
+                accessibilityRole="header"
               >
-                <Text style={[styles.ctaText, { color: colors.onPrimary }]}>
-                  Hacer foto
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={handleGallery}
-                style={({ pressed }) => [
-                  styles.ctaButton,
-                  { backgroundColor: colors.primarySoft },
-                  pressed && styles.pressed,
-                ]}
-                accessibilityRole="button"
-              >
-                <Text style={[styles.ctaText, { color: colors.onPrimarySoft }]}>
-                  Galería
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
-
-        {!isLoading && hasResult && current ? (
-          <>
-            <AnalysisOverview
-              imageUri={previewUri}
-              analysis={analysis}
-              analyzedAt={new Date(current.createdAt)}
-              dailyCalorieGoal={settings.dailyCalorieGoal}
-            />
-
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              Resumen nutricional
-            </Text>
-            <View
-              style={[
-                styles.nutritionCard,
-                { backgroundColor: colors.backgroundElement },
-              ]}
-            >
-              <NutritionStat
-                label="Proteínas"
-                value={`${Math.round(totals?.protein ?? 0)}g`}
-                color={colors.protein}
-              />
-              <NutritionStat
-                label="Carbohidratos"
-                value={`${Math.round(totals?.carbohydrates ?? 0)}g`}
-                color={colors.carbs}
-              />
-              <NutritionStat
-                label="Grasas"
-                value={`${Math.round(totals?.fat ?? 0)}g`}
-                color={colors.fat}
-                last
-              />
-            </View>
-
-            <View style={styles.foodHeading}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                Alimentos detectados
+                Resumen nutricional
               </Text>
-              <Text style={[styles.count, { color: colors.primary }]}>
-                {analysis?.foods.length ?? 0} elementos
-              </Text>
-            </View>
-            <FoodAnalysisList foods={analysis?.foods ?? []} editor={editor} />
-            {canSave ? (
-              <Text style={[styles.editHint, { color: colors.textSecondary }]}>
-                Corrige los gramos si hace falta antes de guardar. Pon 0 para
-                quitar un alimento.
-              </Text>
-            ) : null}
-
-            {analysis && analysis.foods.length > 0 ? (
               <View
-                style={[styles.insight, { backgroundColor: colors.warningBackground }]}
+                style={[
+                  styles.nutritionCard,
+                  { backgroundColor: colors.backgroundElement },
+                ]}
               >
-                <Text
-                  style={[
-                    styles.insightIcon,
-                    {
-                      backgroundColor: colors.warningIconBackground,
-                      color: colors.warningText,
-                    },
-                  ]}
-                  accessibilityElementsHidden
-                >
-                  !
-                </Text>
-                <View style={styles.insightCopy}>
-                  <Text style={[styles.insightTitle, { color: colors.warningText }]}>
-                    Recomendación del plato
-                  </Text>
-                  <Text
-                    style={[styles.insightText, { color: colors.warningTextMuted }]}
+                {macroRows.map((macro) => (
+                  <View
+                    key={macro.label}
+                    style={styles.macroRow}
+                    accessible
+                    accessibilityLabel={`${macro.label}: ${Math.round(macro.grams)} gramos`}
                   >
-                    {totals && totals.protein > 20
-                      ? "Buen aporte de proteína para la recuperación muscular y la saciedad."
-                      : "Plato ligero. Considera añadir una fuente de proteína para equilibrar los macronutrientes."}
+                    <View style={styles.macroHeading}>
+                      <Text style={[styles.macroLabel, { color: colors.text }]}>
+                        {macro.label}
+                      </Text>
+                      <Text style={[styles.macroValue, { color: colors.text }]}>
+                        {Math.round(macro.grams)} g
+                      </Text>
+                    </View>
+                    <View style={[styles.track, { backgroundColor: colors.track }]}>
+                      <View
+                        style={[
+                          styles.trackFill,
+                          {
+                            width: `${percentOf(macro.grams, macro.goal)}%`,
+                            backgroundColor: macro.color,
+                          },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          <View style={styles.section}>
+            {foodCount > 0 ? (
+              <>
+                <View style={styles.foodHeading}>
+                  <Text
+                    style={[styles.sectionTitle, { color: colors.text }]}
+                    accessibilityRole="header"
+                  >
+                    Alimentos detectados
+                  </Text>
+                  <Text style={[styles.count, { color: colors.textSecondary }]}>
+                    {foodCount} {foodCount === 1 ? "elemento" : "elementos"}
                   </Text>
                 </View>
+                {canSave ? (
+                  <Text style={[styles.editHint, { color: colors.textSecondary }]}>
+                    Corrige los gramos si hace falta antes de guardar. Pon 0
+                    para quitar un alimento.
+                  </Text>
+                ) : null}
+              </>
+            ) : null}
+            <FoodAnalysisList foods={analysis?.foods ?? []} editor={editor} />
+          </View>
+
+          {foodCount > 0 ? (
+            <View
+              style={[styles.insight, { backgroundColor: colors.warningBackground }]}
+            >
+              <View style={styles.insightHeading}>
+                <AppIcon
+                  sf="sparkles"
+                  ion="sparkles"
+                  size={16}
+                  color={colors.warningText}
+                />
+                <Text style={[styles.insightTitle, { color: colors.warningText }]}>
+                  Recomendación del plato
+                </Text>
+              </View>
+              <Text style={[styles.insightText, { color: colors.warningText }]}>
+                {totals && totals.protein > 20
+                  ? "Buen aporte de proteína para la recuperación muscular y la saciedad."
+                  : "Plato ligero. Considera añadir una fuente de proteína para equilibrar los macronutrientes."}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.footerActions}>
+            {canSave ? (
+              <PrimaryButton
+                label="Guardar comida"
+                onPress={() => void handleSave()}
+                loading={saving}
+              />
+            ) : null}
+            {isSaved ? (
+              <View style={styles.savedNote} accessibilityLiveRegion="polite">
+                <AppIcon
+                  sf="checkmark.circle"
+                  ion="checkmark-circle-outline"
+                  size={16}
+                  color={colors.primaryText}
+                />
+                <Text style={[styles.savedText, { color: colors.primaryText }]}>
+                  Guardada en tu historial
+                </Text>
               </View>
             ) : null}
+            <PrimaryButton
+              variant={canSave ? "secondary" : "primary"}
+              label="Analizar otro plato"
+              onPress={() => void handleCamera()}
+            />
+            <PrimaryButton
+              variant="destructive"
+              label={isSaved ? "Eliminar del historial" : "Descartar análisis"}
+              icon={isSaved ? { sf: "trash", ion: "trash-outline" } : undefined}
+              onPress={handleDelete}
+              accessibilityLabel={
+                isSaved
+                  ? "Eliminar esta comida del historial"
+                  : "Descartar este análisis sin guardarlo"
+              }
+            />
+          </View>
+        </View>
+      </ScrollView>
 
-            <View style={styles.footerActions}>
-              {canSave ? (
-                <PrimaryButton
-                  label="Guardar comida"
-                  onPress={() => void handleSave()}
-                  loading={saving}
-                />
-              ) : null}
-              {isSaved ? (
-                <Text
-                  style={[styles.savedNote, { color: colors.primary }]}
-                  accessibilityLiveRegion="polite"
-                >
-                  ✓ Guardada en tu historial
-                </Text>
-              ) : null}
-              <Pressable
-                onPress={handleCamera}
-                style={({ pressed }) => [
-                  styles.ctaButton,
-                  { backgroundColor: colors.primary },
-                  pressed && styles.pressed,
-                ]}
-                accessibilityRole="button"
-              >
-                <Text style={[styles.ctaText, { color: colors.onPrimary }]}>
-                  Analizar otro plato
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={handleDelete}
-                style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  isSaved
-                    ? "Eliminar esta comida del historial"
-                    : "Descartar este análisis sin guardarlo"
-                }
-              >
-                <Text style={[styles.deleteText, { color: colors.danger }]}>
-                  {isSaved ? "Eliminar del historial" : "Descartar análisis"}
-                </Text>
-              </Pressable>
-            </View>
-          </>
-        ) : null}
+      <View style={[styles.floatingHeader, { top: insets.top + 8 }]}>
+        <GlassIconButton
+          sf="chevron.left"
+          ion="chevron-back"
+          label="Volver"
+          onPress={goBackOrHome}
+        />
       </View>
-    </ScrollView>
-  );
-}
-
-function NutritionStat({
-  label,
-  value,
-  color,
-  last,
-}: {
-  label: string;
-  value: string;
-  color: string;
-  last?: boolean;
-}) {
-  const colors = useAppColors();
-  return (
-    <View
-      style={[
-        styles.stat,
-        !last && { borderRightWidth: 1, borderRightColor: colors.border },
-      ]}
-      accessible
-      accessibilityLabel={`${label}: ${value}`}
-    >
-      <View style={[styles.dot, { backgroundColor: color }]} />
-      <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-        {label}
-      </Text>
-      <Text style={[styles.statValue, { color: colors.text }]}>{value}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
-  container: { width: "100%", alignSelf: "center", paddingHorizontal: 20 },
-  loadingCard: {
-    borderRadius: 20,
-    padding: 30,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 24,
-  },
-  loadingTitle: {
-    fontSize: 16,
-    fontWeight: "800",
-    marginTop: 16,
-    textAlign: "center",
-  },
-  loadingSubtitle: {
-    fontSize: 12,
-    marginTop: 6,
-    textAlign: "center",
-  },
-  emptyCard: {
-    borderRadius: 22,
-    padding: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 10,
-    marginBottom: 28,
-  },
-  emptyIconCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-  },
-  emptyIconText: { fontSize: 32 },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    textAlign: "center",
-    marginBottom: 8,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    lineHeight: 18,
-    textAlign: "center",
-    marginBottom: 24,
-    paddingHorizontal: 10,
-  },
-  emptyActionsRow: {
-    flexDirection: "row",
-    gap: 12,
+  flex: { flex: 1 },
+  container: { width: "100%", alignSelf: "center", paddingHorizontal: 16 },
+  centered: { flex: 1, justifyContent: "center", paddingHorizontal: 16 },
+  emptyWrapper: { marginTop: 56 },
+  photo: { width: "100%", height: 340 },
+  sheet: {
     width: "100%",
+    alignSelf: "center",
+    paddingHorizontal: 16,
+    gap: 24,
   },
-  ctaButton: {
-    flex: 1,
-    borderRadius: 14,
-    paddingVertical: 14,
-    alignItems: "center",
-    justifyContent: "center",
+  sheetOverPhoto: {
+    marginTop: -36,
+    paddingTop: 12,
+    borderTopLeftRadius: Radius.sheet,
+    borderTopRightRadius: Radius.sheet,
   },
-  ctaText: {
-    fontSize: 14,
-    fontWeight: "700",
+  grabber: {
+    width: 36,
+    height: 5,
+    borderRadius: 3,
+    alignSelf: "center",
+    marginBottom: -8,
   },
-  sectionTitle: { fontSize: 18, fontWeight: "800", marginBottom: 14 },
-  nutritionCard: {
-    borderRadius: 18,
-    padding: 16,
-    flexDirection: "row",
-    marginBottom: 28,
-  },
-  stat: {
-    flex: 1,
-    paddingLeft: 10,
-  },
-  dot: { width: 7, height: 7, borderRadius: 4, marginBottom: 9 },
-  statLabel: { fontSize: 10, lineHeight: 14 },
-  statValue: {
-    fontSize: 18,
-    fontWeight: "800",
-    marginTop: 5,
-  },
+  section: { gap: 12 },
+  sectionTitle: { fontSize: 22, fontWeight: "700" },
+  nutritionCard: { borderRadius: Radius.card, padding: 16, gap: 16 },
+  macroRow: { gap: 8 },
+  macroHeading: { flexDirection: "row", justifyContent: "space-between" },
+  macroLabel: { fontSize: 17, fontWeight: "600" },
+  macroValue: { fontFamily: Fonts?.rounded, fontSize: 17, fontWeight: "700" },
+  track: { height: 8, borderRadius: 4, overflow: "hidden" },
+  trackFill: { height: "100%", borderRadius: 4 },
   foodHeading: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "baseline",
   },
-  count: {
-    fontSize: 11,
-    fontWeight: "700",
-    marginBottom: 14,
-  },
-  insight: {
-    borderRadius: 18,
-    padding: 16,
+  count: { fontSize: 13 },
+  editHint: { fontSize: 13, lineHeight: 18 },
+  insight: { borderRadius: Radius.card, padding: 16, gap: 4 },
+  insightHeading: { flexDirection: "row", alignItems: "center", gap: 8 },
+  insightTitle: { fontSize: 17, fontWeight: "600" },
+  insightText: { fontSize: 15, lineHeight: 21 },
+  footerActions: { gap: 12 },
+  savedNote: {
     flexDirection: "row",
-    marginTop: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
   },
-  insightIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    fontSize: 20,
-    fontWeight: "800",
-    textAlign: "center",
-    paddingTop: 6,
-    overflow: "hidden",
-  },
-  insightCopy: { flex: 1, marginLeft: 12 },
-  insightTitle: { fontSize: 13, fontWeight: "800" },
-  insightText: { fontSize: 11, lineHeight: 16, marginTop: 4 },
-  footerActions: { marginTop: 24, gap: 12 },
-  editHint: { fontSize: 11, lineHeight: 16, marginTop: 10, paddingHorizontal: 4 },
-  savedNote: { fontSize: 13, fontWeight: "700", textAlign: "center" },
-  deleteButton: { alignItems: "center", paddingVertical: 12 },
-  deleteText: { fontSize: 13, fontWeight: "700" },
-  pressed: { opacity: 0.8 },
+  savedText: { fontSize: 15, fontWeight: "600" },
+  floatingHeader: { position: "absolute", left: 16 },
 });

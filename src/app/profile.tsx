@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -8,14 +8,24 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
+  type TextInputProps,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { InitialsAvatar } from "@/components/nutrition/DashboardHeader";
 import { ScreenHeader } from "@/components/screen-header";
-import { AuthInput } from "@/components/ui/auth-input";
+import { AppIcon, type IonName, type SFName } from "@/components/ui/app-icon";
+import { EmptyState } from "@/components/ui/empty-state";
 import { PrimaryButton } from "@/components/ui/primary-button";
-import { BottomTabInset, MaxContentWidth } from "@/constants/theme";
+import { ScreenBackground } from "@/components/ui/screen-background";
+import {
+  BottomTabInset,
+  Fonts,
+  MaxContentWidth,
+  Radius,
+} from "@/constants/theme";
 import { signOut } from "@/features/auth/auth-api";
 import { useSession } from "@/features/auth/use-session";
 import { checkBackend, getBaseUrl, type BackendCheck } from "@/features/nutrition/api";
@@ -37,21 +47,19 @@ const toDraft = (settings: UserSettings): Draft => ({
   fatGoal: String(settings.fatGoal),
 });
 
-const GOAL_FIELDS: { key: keyof Draft; label: string; unit: string }[] = [
-  { key: "dailyCalorieGoal", label: "Objetivo diario", unit: "kcal" },
-  { key: "proteinGoal", label: "Proteínas", unit: "g" },
-  { key: "carbsGoal", label: "Carbohidratos", unit: "g" },
-  { key: "fatGoal", label: "Grasas", unit: "g" },
-];
+type MacroColor = "protein" | "carbs" | "fat";
 
-function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  return parts
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
+const GOAL_FIELDS: {
+  key: keyof Draft;
+  label: string;
+  unit: string;
+  dot?: MacroColor;
+}[] = [
+  { key: "dailyCalorieGoal", label: "Objetivo diario", unit: "kcal" },
+  { key: "proteinGoal", label: "Proteínas", unit: "g", dot: "protein" },
+  { key: "carbsGoal", label: "Carbohidratos", unit: "g", dot: "carbs" },
+  { key: "fatGoal", label: "Grasas", unit: "g", dot: "fat" },
+];
 
 /** Nombre guardado en Supabase al registrarse, si lo hay. */
 function useAccountName(): string {
@@ -75,29 +83,40 @@ export default function ProfileScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.flex}
+      style={[styles.flex, { backgroundColor: colors.background }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
+      <ScreenBackground />
       <ScrollView
-        style={[styles.scroll, { backgroundColor: colors.background }]}
+        style={styles.flex}
         contentContainerStyle={{
           paddingBottom: insets.bottom + BottomTabInset + 32,
         }}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
         <View style={[styles.container, { maxWidth: MaxContentWidth }]}>
           <ScreenHeader title="Mi perfil" showBack={false} />
           {isLoading ? (
-            <ActivityIndicator color={colors.primary} style={styles.loader} />
+            <View style={styles.loading} accessibilityLiveRegion="polite">
+              <ActivityIndicator color={colors.primary} />
+              <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+                Cargando perfil...
+              </Text>
+            </View>
           ) : error ? (
             // Sin datos del servidor no se muestra el formulario: guardar
             // encima los valores por defecto pisaría los objetivos reales.
-            <Text
-              style={[styles.loadError, { color: colors.danger }]}
-              accessibilityLiveRegion="polite"
-            >
-              No se pudo cargar tu perfil: {error}
-            </Text>
+            <View style={styles.errorState}>
+              <EmptyState
+                tone="error"
+                sf="exclamationmark.circle"
+                ion="alert-circle-outline"
+                title="No se pudo cargar tu perfil"
+                message={error}
+              />
+              <SignOutRow />
+            </View>
           ) : (
             <ProfileForm
               key={initialSettings.name}
@@ -169,14 +188,11 @@ function ProfileForm({
 
   return (
     <>
-      <Text style={[styles.sectionTitle, { color: colors.text }]}>Cuenta</Text>
-      <AccountCard displayName={draft.name} />
+      <AccountHeader displayName={draft.name} />
 
-      <Text style={[styles.sectionTitle, { color: colors.text }]}>Sobre ti</Text>
-      <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
-        <AuthInput
+      <Section title="Sobre ti">
+        <FieldRow
           label="Nombre"
-          icon="person-outline"
           value={draft.name}
           onChangeText={(value) => setField("name", value)}
           placeholder="¿Cómo te llamas?"
@@ -185,19 +201,17 @@ function ProfileForm({
           autoComplete="name"
           textContentType="name"
           returnKeyType="done"
-          accessibilityLabel="Nombre"
+          wide
         />
-      </View>
+      </Section>
 
-      <Text style={[styles.sectionTitle, { color: colors.text }]}>
-        Tus objetivos
-      </Text>
-      <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
-        {GOAL_FIELDS.map((field) => (
-          <AuthInput
+      <Section title="Tus objetivos">
+        {GOAL_FIELDS.map((field, index) => (
+          <FieldRow
             key={field.key}
             label={field.label}
-            suffix={field.unit}
+            unit={field.unit}
+            dotColor={field.dot ? colors[field.dot] : undefined}
             value={draft[field.key]}
             onChangeText={(value) =>
               setField(field.key, value.replace(/[^\d]/g, ""))
@@ -206,44 +220,172 @@ function ProfileForm({
             maxLength={5}
             returnKeyType="done"
             accessibilityLabel={`${field.label} en ${field.unit}`}
+            showDivider={index > 0}
           />
         ))}
-      </View>
-
+      </Section>
       <View style={styles.saveButton}>
         <PrimaryButton
           label={isSaving ? "Guardando..." : "Guardar cambios"}
-          onPress={handleSave}
+          onPress={() => void handleSave()}
           loading={isSaving}
         />
       </View>
 
-      <Text style={[styles.sectionTitle, { color: colors.text }]}>Servidor</Text>
+      <SectionTitle>Servidor</SectionTitle>
       <BackendStatusCard />
 
-      <Text style={[styles.sectionTitle, { color: colors.text }]}>Datos</Text>
-      <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
+      <Section title="Datos">
         <Text style={[styles.hint, { color: colors.textSecondary }]}>
           Tus comidas y tus objetivos se guardan en tu cuenta. Las fotos se
           envían al servidor únicamente para analizarlas y no se guardan.
         </Text>
-      </View>
-      <Pressable
-        onPress={handleClearHistory}
-        style={({ pressed }) => [styles.dangerButton, pressed && styles.pressed]}
-        accessibilityRole="button"
-      >
-        <Text style={[styles.dangerText, { color: colors.danger }]}>
-          Borrar datos antiguos del dispositivo
-        </Text>
-      </Pressable>
+        <ActionRow
+          sf="trash"
+          ion="trash-outline"
+          label="Borrar datos antiguos del dispositivo"
+          onPress={handleClearHistory}
+          showDivider
+        />
+      </Section>
+
+      <Section title="Cuenta">
+        <SignOutRow />
+      </Section>
     </>
   );
 }
 
-function AccountCard({ displayName }: { displayName: string }) {
+function SectionTitle({ children }: { children: string }) {
+  const colors = useAppColors();
+  return (
+    <Text
+      style={[styles.sectionTitle, { color: colors.textSecondary }]}
+      accessibilityRole="header"
+    >
+      {children.toUpperCase()}
+    </Text>
+  );
+}
+
+/** Lista agrupada estilo iOS: título en mayúsculas y filas en una tarjeta. */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const colors = useAppColors();
+  return (
+    <>
+      <SectionTitle>{title}</SectionTitle>
+      <View style={[styles.list, { backgroundColor: colors.backgroundElement }]}>
+        {children}
+      </View>
+    </>
+  );
+}
+
+function FieldRow({
+  label,
+  unit,
+  dotColor,
+  showDivider = false,
+  wide = false,
+  ...inputProps
+}: Omit<TextInputProps, "style"> & {
+  label: string;
+  unit?: string;
+  dotColor?: string;
+  showDivider?: boolean;
+  wide?: boolean;
+}) {
+  const colors = useAppColors();
+  return (
+    <View
+      style={[
+        styles.row,
+        showDivider && {
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: colors.separator,
+        },
+      ]}
+    >
+      {dotColor ? <View style={[styles.dot, { backgroundColor: dotColor }]} /> : null}
+      <Text style={[styles.rowLabel, { color: colors.text }]}>{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        {...inputProps}
+        placeholderTextColor={colors.textSecondary}
+        style={[
+          styles.rowInput,
+          wide ? styles.rowInputWide : styles.rowInputNumber,
+          { color: colors.text },
+        ]}
+      />
+      {unit ? (
+        <Text style={[styles.rowUnit, { color: colors.textSecondary }]}>{unit}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+function ActionRow({
+  sf,
+  ion,
+  label,
+  onPress,
+  disabled = false,
+  showDivider = false,
+}: {
+  sf: SFName;
+  ion: IonName;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  showDivider?: boolean;
+}) {
+  const colors = useAppColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled, busy: disabled }}
+      style={({ pressed }) => [
+        styles.row,
+        showDivider && {
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: colors.separator,
+        },
+        (pressed || disabled) && styles.pressed,
+      ]}
+    >
+      <AppIcon sf={sf} ion={ion} size={18} color={colors.dangerText} />
+      <Text style={[styles.rowLabel, { color: colors.dangerText }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function AccountHeader({ displayName }: { displayName: string }) {
   const colors = useAppColors();
   const { session } = useSession();
+  const name = displayName.trim();
+
+  return (
+    <View style={styles.account}>
+      <InitialsAvatar name={name} size={96} />
+      <Text style={[styles.accountName, { color: colors.text }]} numberOfLines={1}>
+        {name || "Sin nombre"}
+      </Text>
+      <Text
+        style={[styles.accountEmail, { color: colors.textSecondary }]}
+        numberOfLines={1}
+        selectable
+      >
+        {session?.user.email ?? "—"}
+      </Text>
+    </View>
+  );
+}
+
+function SignOutRow() {
+  const colors = useAppColors();
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   const handleSignOut = async () => {
@@ -256,47 +398,15 @@ function AccountCard({ displayName }: { displayName: string }) {
     // Si sale bien, el layout raíz desmonta esta pantalla al perder la sesión.
   };
 
-  const name = displayName.trim();
-
   return (
-    <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
-      <View style={styles.accountRow}>
-        <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}>
-          <Text style={[styles.avatarText, { color: colors.onPrimarySoft }]}>
-            {initialsOf(name)}
-          </Text>
-        </View>
-        <View style={styles.accountCopy}>
-          <Text
-            style={[styles.accountName, { color: colors.text }]}
-            numberOfLines={1}
-          >
-            {name || "Sin nombre"}
-          </Text>
-          <Text
-            style={[styles.accountEmail, { color: colors.textSecondary }]}
-            numberOfLines={1}
-            selectable
-          >
-            {session?.user.email ?? "—"}
-          </Text>
-        </View>
-      </View>
-      <Pressable
-        onPress={handleSignOut}
+    <View style={[styles.signOut, { backgroundColor: colors.backgroundElement }]}>
+      <ActionRow
+        sf="rectangle.portrait.and.arrow.right"
+        ion="log-out-outline"
+        label={isSigningOut ? "Cerrando sesión..." : "Cerrar sesión"}
+        onPress={() => void handleSignOut()}
         disabled={isSigningOut}
-        style={({ pressed }) => [
-          styles.checkButton,
-          { backgroundColor: colors.primarySoft },
-          (pressed || isSigningOut) && styles.pressed,
-        ]}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: isSigningOut, busy: isSigningOut }}
-      >
-        <Text style={[styles.checkText, { color: colors.onPrimarySoft }]}>
-          {isSigningOut ? "Cerrando sesión..." : "Cerrar sesión"}
-        </Text>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -324,37 +434,42 @@ function BackendStatusCard() {
 
   return (
     <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
-      <Text style={[styles.hint, { color: colors.textSecondary }]} selectable>
+      <Text style={[styles.cardHint, { color: colors.textSecondary }]} selectable>
         URL configurada: {configuredUrl}
       </Text>
-      <Pressable
-        onPress={handleCheck}
-        disabled={isChecking}
-        style={({ pressed }) => [
-          styles.checkButton,
-          { backgroundColor: colors.primarySoft },
-          (pressed || isChecking) && styles.pressed,
-        ]}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: isChecking, busy: isChecking }}
-      >
-        <Text style={[styles.checkText, { color: colors.onPrimarySoft }]}>
-          {isChecking ? "Comprobando..." : "Comprobar conexión con el servidor"}
-        </Text>
-      </Pressable>
+      <PrimaryButton
+        variant="secondary"
+        label={isChecking ? "Comprobando..." : "Comprobar conexión con el servidor"}
+        icon={{ sf: "server.rack", ion: "server-outline" }}
+        onPress={() => void handleCheck()}
+        loading={isChecking}
+      />
       {result ? (
-        <Text
+        <View
           style={[
-            styles.checkResult,
-            { color: result.ok ? colors.primary : colors.danger },
+            styles.result,
+            { backgroundColor: result.ok ? colors.primarySoft : colors.dangerSoft },
           ]}
-          selectable
           accessibilityLiveRegion="polite"
         >
-          {result.ok
-            ? `Conectado (HTTP ${result.status}) en ${result.elapsedMs} ms`
-            : `Sin conexión tras ${result.elapsedMs} ms. ${result.detail ?? ""}`}
-        </Text>
+          <AppIcon
+            sf={result.ok ? "checkmark.circle" : "exclamationmark.circle"}
+            ion={result.ok ? "checkmark-circle-outline" : "alert-circle-outline"}
+            size={18}
+            color={result.ok ? colors.onPrimarySoft : colors.dangerText}
+          />
+          <Text
+            style={[
+              styles.resultText,
+              { color: result.ok ? colors.onPrimarySoft : colors.dangerText },
+            ]}
+            selectable
+          >
+            {result.ok
+              ? `Conectado (HTTP ${result.status}) en ${result.elapsedMs} ms`
+              : `Sin conexión tras ${result.elapsedMs} ms. ${result.detail ?? ""}`}
+          </Text>
+        </View>
       ) : null}
     </View>
   );
@@ -362,46 +477,46 @@ function BackendStatusCard() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  scroll: { flex: 1 },
-  container: { width: "100%", alignSelf: "center", paddingHorizontal: 20 },
-  loadError: { fontSize: 13, lineHeight: 18, marginTop: 24, textAlign: "center" },
-  loader: { marginTop: 40 },
-  sectionTitle: { fontSize: 18, fontWeight: "800", marginBottom: 12 },
-  card: {
-    borderRadius: 18,
+  container: { width: "100%", alignSelf: "center", paddingHorizontal: 16 },
+  loading: { alignItems: "center", gap: 12, marginTop: 56 },
+  loadingText: { fontSize: 15 },
+  errorState: { marginTop: 32, gap: 16 },
+  account: { alignItems: "center", gap: 4, marginBottom: 24 },
+  accountName: { fontSize: 22, fontWeight: "700", marginTop: 8 },
+  accountEmail: { fontSize: 15 },
+  sectionTitle: {
+    fontSize: 12,
+    fontWeight: "600",
+    letterSpacing: 0.7,
+    marginBottom: 8,
     paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 4,
-    marginBottom: 26,
   },
-  accountRow: {
+  list: { borderRadius: Radius.card, overflow: "hidden", marginBottom: 24 },
+  row: {
+    minHeight: 52,
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
-    marginBottom: 14,
+    gap: 8,
+    paddingHorizontal: 16,
   },
-  avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: "center",
-    justifyContent: "center",
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  rowLabel: { flex: 1, fontSize: 17 },
+  rowInput: { fontSize: 17, textAlign: "right", paddingVertical: 12 },
+  rowInputWide: { flex: 1.4 },
+  rowInputNumber: { minWidth: 72, fontFamily: Fonts?.rounded, fontWeight: "700" },
+  rowUnit: { fontSize: 15, width: 34 },
+  saveButton: { marginTop: -8, marginBottom: 24 },
+  hint: { fontSize: 15, lineHeight: 21, paddingHorizontal: 16, paddingVertical: 14 },
+  card: { borderRadius: Radius.card, padding: 16, gap: 12, marginBottom: 24 },
+  cardHint: { fontSize: 13, lineHeight: 18 },
+  result: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    borderRadius: Radius.inner,
+    padding: 12,
   },
-  avatarText: { fontSize: 16, fontWeight: "800" },
-  accountCopy: { flex: 1, minWidth: 0 },
-  accountName: { fontSize: 17, fontWeight: "800" },
-  accountEmail: { fontSize: 13, marginTop: 2 },
-  saveButton: { marginBottom: 32 },
-  hint: { fontSize: 12, lineHeight: 17, paddingBottom: 14 },
-  checkButton: {
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: "center",
-    marginBottom: 14,
-  },
-  checkText: { fontSize: 13, fontWeight: "700" },
-  checkResult: { fontSize: 12, lineHeight: 17, paddingBottom: 14 },
-  dangerButton: { alignItems: "center", paddingVertical: 12 },
-  dangerText: { fontSize: 13, fontWeight: "800" },
-  pressed: { opacity: 0.8 },
+  resultText: { flex: 1, fontSize: 14, lineHeight: 19, fontWeight: "500" },
+  signOut: { borderRadius: Radius.card, overflow: "hidden" },
+  pressed: { opacity: 0.6 },
 });

@@ -105,6 +105,64 @@ export function formatRelativeTime(
   return formatDateTime(date);
 }
 
+/** "13:05" */
+export function formatTime(date: Date): string {
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  return `${hours}:${minutes}`;
+}
+
+/** "Hoy", "Ayer" o "Lunes, 18 de noviembre" (con año si no es el actual). */
+export function formatDayHeading(date: Date, now: Date = new Date()): string {
+  if (isSameLocalDay(date, now)) return "Hoy";
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (isSameLocalDay(date, yesterday)) return "Ayer";
+  const day = DAY_NAMES[date.getDay()];
+  const label = `${day[0].toUpperCase()}${day.slice(1)}, ${date.getDate()} de ${MONTH_NAMES[date.getMonth()]}`;
+  return date.getFullYear() === now.getFullYear()
+    ? label
+    : `${label} de ${date.getFullYear()}`;
+}
+
+export type DayGroup = {
+  /** Día local en formato AAAA-MM-DD; sirve de clave estable. */
+  key: string;
+  label: string;
+  items: SavedAnalysis[];
+  totals: NutritionTotals;
+};
+
+const dayKey = (date: Date): string =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+/**
+ * Agrupa las comidas por día local, conservando el orden de la lista (se
+ * espera de más reciente a más antigua), con los totales de cada día.
+ */
+export function groupByDay(
+  list: SavedAnalysis[],
+  now: Date = new Date(),
+): DayGroup[] {
+  const groups: { key: string; date: Date; items: SavedAnalysis[] }[] = [];
+  for (const item of list) {
+    const date = new Date(item.createdAt);
+    const key = dayKey(date);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) {
+      last.items.push(item);
+    } else {
+      groups.push({ key, date, items: [item] });
+    }
+  }
+  return groups.map((group) => ({
+    key: group.key,
+    label: formatDayHeading(group.date, now),
+    items: group.items,
+    totals: sumTotals(group.items),
+  }));
+}
+
 export function greetingForHour(hour: number): string {
   if (hour < 6) return "Buenas noches";
   if (hour < 14) return "Buenos días";

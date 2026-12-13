@@ -23,8 +23,9 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AuthInput, type AuthInputHandle } from "@/components/ui/auth-input";
+import { GlassSurface } from "@/components/ui/glass";
 import { PrimaryButton } from "@/components/ui/primary-button";
-import { MaxContentWidth } from "@/constants/theme";
+import { MaxContentWidth, Radius } from "@/constants/theme";
 import {
   signIn,
   signUp,
@@ -126,15 +127,14 @@ export function SignInForm() {
     }
   };
 
-  const cardStyle = isDark
-    ? { backgroundColor: colors.backgroundElement, borderColor: colors.border }
-    : { backgroundColor: colors.background, borderColor: "transparent" };
+  const gradient = isDark
+    ? (["#0C3325", "#000000"] as const)
+    : (["#1A9B6B", "#0F6E4B"] as const);
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.background }]}>
       <LinearGradient
-        colors={[colors.primary, colors.background]}
-        locations={[0, 0.65]}
+        colors={gradient}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
@@ -170,8 +170,8 @@ export function SignInForm() {
               entering={FadeInDown.delay(100).duration(500)}
               style={styles.titleBlock}
             >
-              <Text style={[styles.brand, { color: colors.onPrimary }]}>NutriAI</Text>
-              <Text style={[styles.tagline, { color: colors.onPrimaryMuted }]}>
+              <Text style={styles.brand}>NutriAI</Text>
+              <Text style={styles.tagline}>
                 Tus comidas, en una foto
               </Text>
             </Animated.View>
@@ -179,8 +179,8 @@ export function SignInForm() {
             <Animated.View
               entering={FadeInUp.delay(200).duration(500)}
               layout={LinearTransition.duration(250)}
-              style={[styles.card, cardStyle, !isDark && styles.cardShadow]}
             >
+              <GlassSurface style={styles.card}>
               <Text
                 style={[styles.cardTitle, { color: colors.text }]}
                 accessibilityRole="header"
@@ -273,15 +273,12 @@ export function SignInForm() {
                     exiting={FadeOut.duration(150)}
                     style={[
                       styles.banner,
-                      {
-                        backgroundColor: colors.backgroundElement,
-                        borderLeftColor: colors.danger,
-                      },
+                      { backgroundColor: colors.dangerSoft },
                     ]}
                     accessibilityLiveRegion="polite"
                   >
-                    <Ionicons name="alert-circle" size={18} color={colors.danger} />
-                    <Text style={[styles.bannerText, { color: colors.danger }]}>
+                    <Ionicons name="alert-circle-outline" size={18} color={colors.dangerText} />
+                    <Text style={[styles.bannerText, { color: colors.dangerText }]}>
                       {formError}
                     </Text>
                   </Animated.View>
@@ -292,10 +289,7 @@ export function SignInForm() {
                     exiting={FadeOut.duration(150)}
                     style={[
                       styles.banner,
-                      {
-                        backgroundColor: colors.primarySoft,
-                        borderLeftColor: colors.primary,
-                      },
+                      { backgroundColor: colors.primarySoft },
                     ]}
                     accessibilityLiveRegion="polite"
                   >
@@ -318,9 +312,7 @@ export function SignInForm() {
                   />
                 </View>
               </Animated.View>
-            </Animated.View>
 
-            <Animated.View entering={FadeIn.delay(300).duration(400)}>
               <Pressable
                 onPress={toggleMode}
                 disabled={isSubmitting}
@@ -329,11 +321,12 @@ export function SignInForm() {
               >
                 <Text style={[styles.switchText, { color: colors.textSecondary }]}>
                   {isSignUp ? "¿Ya tienes cuenta? " : "¿No tienes cuenta? "}
-                  <Text style={[styles.switchAction, { color: colors.primary }]}>
+                  <Text style={[styles.switchAction, { color: colors.primaryText }]}>
                     {isSignUp ? "Entrar" : "Crear cuenta"}
                   </Text>
                 </Text>
               </Pressable>
+              </GlassSurface>
             </Animated.View>
           </View>
         </ScrollView>
@@ -360,38 +353,31 @@ const styles = StyleSheet.create({
   },
   logo: { width: "100%", height: "100%", borderRadius: 18 },
   titleBlock: { alignItems: "center", marginBottom: 28 },
-  brand: { fontSize: 30, fontWeight: "800", letterSpacing: 0.3 },
-  tagline: { fontSize: 15, fontWeight: "600", marginTop: 4 },
+  brand: { fontSize: 34, fontWeight: "700", letterSpacing: 0.3, color: "#FFFFFF" },
+  tagline: { fontSize: 17, fontWeight: "500", marginTop: 4, color: "#FFFFFF" },
   card: {
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 20,
+    borderRadius: Radius.sheet,
+    paddingHorizontal: 16,
+    paddingTop: 24,
+    paddingBottom: 12,
     marginBottom: 20,
   },
-  cardShadow: {
-    shadowColor: "#17211D",
-    shadowOpacity: 0.1,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 4,
-  },
-  cardTitle: { fontSize: 22, fontWeight: "800" },
-  cardSubtitle: { fontSize: 14, marginTop: 4, marginBottom: 20 },
+  cardTitle: { fontSize: 22, fontWeight: "700" },
+  cardSubtitle: { fontSize: 15, marginTop: 4, marginBottom: 20 },
   banner: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    borderLeftWidth: 3,
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     marginTop: 4,
     marginBottom: 12,
   },
-  bannerText: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: "600" },
+  bannerText: { flex: 1, fontSize: 14, lineHeight: 19, fontWeight: "500" },
   buttonWrapper: { marginTop: 6 },
-  switchButton: { alignItems: "center", paddingVertical: 10 },
-  switchText: { fontSize: 14 },
-  switchAction: { fontWeight: "800" },
+  switchButton: { alignItems: "center", paddingVertical: 14 },
+  switchText: { fontSize: 15 },
+  switchAction: { fontWeight: "600" },
   pressed: { opacity: 0.7 },
 });
