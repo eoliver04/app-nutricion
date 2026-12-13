@@ -127,6 +127,12 @@ export const TabBarInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const ScanButtonSize = 58;
 export const ScanButtonGap = 14;
 /** Espacio a dejar al final del scroll: barra de pestañas + botón flotante. */
+/** Web: barra flotante propia (cápsula + cámara al lado). */
+export const WebTabBarHeight = 62;
+export const WebTabBarGap = 16;
 export const BottomTabInset =
-  Platform.select({ web: 0, default: TabBarInset + ScanButtonGap + ScanButtonSize }) ?? 0;
+  Platform.select({
+    web: WebTabBarHeight + WebTabBarGap,
+    default: TabBarInset + ScanButtonGap + ScanButtonSize,
+  }) ?? 0;
 export const MaxContentWidth = 800;

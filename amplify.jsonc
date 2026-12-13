@@ -1,0 +1,22 @@
+{
+  "name": "app-nutricion",
+  "deploy": {
+    "install": "npm ci",
+    // Export estático de Expo (app.json → web.output "static")
+    "build": "npx expo export --platform web",
+    "output_directory": "dist"
+  },
+  // Expo genera cada pantalla como `ruta.html`. Sin estas reglas, abrir o
+  // recargar `/ruta` devuelve 404. Al añadir una pantalla nueva en src/app,
+  // añadir aquí su ruta (con y sin barra final: el patrón es exacto).
+  "routes": {
+    "/analysis": { "to": "/analysis.html" },
+    "/analysis/": { "to": "/analysis.html" },
+    "/history": { "to": "/history.html" },
+    "/history/": { "to": "/history.html" },
+    "/profile": { "to": "/profile.html" },
+    "/profile/": { "to": "/profile.html" },
+    "/sign-in": { "to": "/sign-in.html" },
+    "/sign-in/": { "to": "/sign-in.html" }
+  }
+}
