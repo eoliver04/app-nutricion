@@ -55,11 +55,9 @@ export function DashboardHeader({
         <Text
           style={[styles.greeting, { color: colors.text }]}
           numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.8}
           accessibilityRole="header"
         >
-          {name ? `${greeting}, ${name}` : greeting}
+          {greeting}
         </Text>
       </View>
       <Pressable

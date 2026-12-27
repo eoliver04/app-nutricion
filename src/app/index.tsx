@@ -1,4 +1,3 @@
-import { router } from "expo-router";
 import { useMemo } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -55,16 +54,6 @@ export default function HomeScreen() {
             </View>
           ) : null}
           <HistoryList analyses={today} />
-          <Text
-            style={[styles.footerAction, { color: colors.textSecondary }]}
-            onPress={() => router.push("/profile")}
-            accessibilityRole="link"
-          >
-            Ajusta tus objetivos desde tu{" "}
-            <Text style={[styles.footerLink, { color: colors.primaryText }]}>
-              perfil
-            </Text>
-          </Text>
         </View>
       </ScrollView>
     </View>
@@ -76,11 +65,4 @@ const styles = StyleSheet.create({
   container: { width: "100%", alignSelf: "center", paddingHorizontal: 16 },
   loadError: { borderRadius: 16, padding: 12, marginBottom: 16 },
   loadErrorText: { fontSize: 14, lineHeight: 19, fontWeight: "500" },
-  footerAction: {
-    textAlign: "center",
-    fontSize: 13,
-    marginTop: 20,
-    paddingBottom: 8,
-  },
-  footerLink: { fontWeight: "600" },
 });
