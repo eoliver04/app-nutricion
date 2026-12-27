@@ -1,11 +1,11 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert } from "react-native";
 
 import {
   pickFoodPhoto,
   takeFoodPhoto,
 } from "@/features/nutrition/image-picker";
+import { showAlert } from "@/components/ui/show-alert";
 import type { NutritionImage } from "@/features/nutrition/types";
 
 function goToAnalysis(image: NutritionImage) {
@@ -37,7 +37,7 @@ export function useScan() {
       const image = await pick();
       if (image) goToAnalysis(image);
     } catch {
-      Alert.alert(errorTitle, errorMessage);
+      showAlert(errorTitle, errorMessage);
     } finally {
       setIsPreparing(false);
     }

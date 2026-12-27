@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { showAlert } from "@/components/ui/show-alert";
 import { AnalysisOverview } from "@/components/nutrition/AnalysisOverview";
 import {
   FoodAnalysisList,
@@ -82,7 +83,7 @@ const first = (value: string | string[] | undefined): string | undefined =>
 const handledRequests = new Set<string>();
 
 function showAnalysisError(error: unknown) {
-  Alert.alert(
+  showAlert(
     "No se pudo analizar el plato",
     error instanceof Error ? error.message : "Inténtalo de nuevo en unos segundos.",
   );
@@ -161,7 +162,7 @@ export default function AnalysisScreen() {
       .then((saved) => {
         if (controller.signal.aborted) return;
         if (!saved) {
-          Alert.alert("Comida no encontrada", "Puede que la hayas borrado.");
+          showAlert("Comida no encontrada", "Puede que la hayas borrado.");
         }
         setState({
           current: saved,
@@ -213,7 +214,7 @@ export default function AnalysisScreen() {
       const image = await picker();
       if (image) await runLocal(image);
     } catch {
-      Alert.alert("Error", errorMessage);
+      showAlert("Error", errorMessage);
     }
   };
 
@@ -239,7 +240,7 @@ export default function AnalysisScreen() {
       router.replace("/");
       return;
     }
-    Alert.alert(
+    showAlert(
       "Eliminar comida",
       "Se quitará del historial y del resumen diario.",
       [
@@ -251,7 +252,7 @@ export default function AnalysisScreen() {
             try {
               await deleteMeal(mealId);
             } catch (error: unknown) {
-              Alert.alert("No se pudo eliminar", errorMessage(error));
+              showAlert("No se pudo eliminar", errorMessage(error));
               return;
             }
             setState(IDLE);
@@ -306,7 +307,7 @@ export default function AnalysisScreen() {
   const handleSave = async () => {
     if (!current || !analysis || saving) return;
     if (invalidGrams.size > 0) {
-      Alert.alert(
+      showAlert(
         "Revisa los gramos",
         "Escribe un número entre 0 y 2000 en cada alimento.",
       );
@@ -325,7 +326,7 @@ export default function AnalysisScreen() {
       setState((previous) => ({ ...previous, current: saved }));
       setDraft(null);
     } catch (error: unknown) {
-      Alert.alert("No se pudo guardar la comida", errorMessage(error));
+      showAlert("No se pudo guardar la comida", errorMessage(error));
     } finally {
       setSaving(false);
     }

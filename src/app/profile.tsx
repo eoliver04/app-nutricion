@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { showAlert } from "@/components/ui/show-alert";
 import { InitialsAvatar } from "@/components/nutrition/DashboardHeader";
 import { ScreenHeader } from "@/components/screen-header";
 import { AppIcon, type IonName, type SFName } from "@/components/ui/app-icon";
@@ -157,9 +157,9 @@ function ProfileForm({
         }),
       );
       setDraft(toDraft(saved));
-      Alert.alert("Guardado", "Tus objetivos se han actualizado.");
+      showAlert("Guardado", "Tus objetivos se han actualizado.");
     } catch (error: unknown) {
-      Alert.alert(
+      showAlert(
         "No se pudieron guardar los ajustes",
         error instanceof Error ? error.message : "Inténtalo de nuevo.",
       );
@@ -169,7 +169,7 @@ function ProfileForm({
   };
 
   const handleClearHistory = () => {
-    Alert.alert(
+    showAlert(
       "Borrar datos antiguos del dispositivo",
       "Se eliminarán los análisis, objetivos y fotos que versiones anteriores de la app guardaron en este dispositivo. Tu cuenta, tus comidas y tus objetivos actuales no se tocan.",
       [
@@ -179,7 +179,7 @@ function ProfileForm({
           style: "destructive",
           onPress: async () => {
             await clearLegacyLocalData();
-            Alert.alert("Datos antiguos borrados");
+            showAlert("Datos antiguos borrados");
           },
         },
       ],
@@ -393,7 +393,7 @@ function SignOutRow() {
     const { error } = await signOut();
     if (error) {
       setIsSigningOut(false);
-      Alert.alert("Error", error);
+      showAlert("Error", error);
     }
     // Si sale bien, el layout raíz desmonta esta pantalla al perder la sesión.
   };

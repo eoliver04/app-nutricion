@@ -1,11 +1,13 @@
 import * as ImagePicker from "expo-image-picker";
-import { Alert, Platform } from "react-native";
+import { Platform } from "react-native";
 
 import { prepareImage } from "./prepare-image";
 import type { NutritionImage } from "./types";
 
+import { showAlert } from "@/components/ui/show-alert";
+
 function showPermissionAlert(message: string) {
-  Alert.alert("Permiso necesario", message);
+  showAlert("Permiso necesario", message);
 }
 
 async function toNutritionImage(
