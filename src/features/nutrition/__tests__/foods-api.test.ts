@@ -74,6 +74,10 @@ describe("foods-api", () => {
       [404, "No hemos encontrado ese alimento. Prueba con otro nombre."],
       [422, "Eso no parece un alimento. Revisa el nombre."],
       [429, "Has añadido muchos alimentos seguidos. Espera un minuto."],
+      [
+        503,
+        "No se pudo buscar el alimento ahora mismo. Inténtalo de nuevo en unos segundos.",
+      ],
     ])("explica el error %i en español", async (status, message) => {
       respond(status, { message: "Food not found" });
 

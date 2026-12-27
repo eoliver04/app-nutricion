@@ -36,6 +36,12 @@ export async function resolveFood(
       429,
     );
   }
+  if (response.status >= 500) {
+    throw new ApiError(
+      "No se pudo buscar el alimento ahora mismo. Inténtalo de nuevo en unos segundos.",
+      response.status,
+    );
+  }
   // Lanza ApiError con el mensaje del servidor si el estado no es 2xx.
   const data = parseJsonResponse(response);
   // Reutiliza la normalización de alimentos del análisis.
