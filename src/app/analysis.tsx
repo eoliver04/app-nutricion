@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { showAlert } from "@/components/ui/show-alert";
+import { AddFoodForm } from "@/components/nutrition/AddFoodForm";
 import { AnalysisOverview } from "@/components/nutrition/AnalysisOverview";
 import {
   FoodAnalysisList,
@@ -41,6 +42,7 @@ import {
 } from "@/features/nutrition/meals-api";
 import { toSavedAnalysis } from "@/features/nutrition/use-saved-analyses";
 import type {
+  NutritionFood,
   NutritionImage,
   SavedAnalysis,
 } from "@/features/nutrition/types";
@@ -103,6 +105,19 @@ async function analyzeDraft(
     id: `draft-${now.getTime()}`,
     createdAt: now.toISOString(),
     analysis,
+  };
+}
+
+/** Borrador vacío para apuntar una comida a mano, sin foto. */
+function emptyDraft(): SavedAnalysis {
+  const now = new Date();
+  return {
+    id: `draft-${now.getTime()}`,
+    createdAt: now.toISOString(),
+    analysis: {
+      foods: [],
+      totals: { calories: 0, protein: 0, carbohydrates: 0, fat: 0 },
+    },
   };
 }
 
@@ -222,6 +237,12 @@ export default function AnalysisScreen() {
   const handleGallery = () =>
     pick(pickFoodPhoto, "No se pudo acceder a la galería.");
 
+  const handleManual = () => {
+    abortRef.current?.abort();
+    setDraft(null);
+    setState({ current: emptyDraft(), previewUri: null, busy: false });
+  };
+
   const navPending = navJob !== null && settledRequestId !== navJob.requestId;
   const isLoading = state.busy || navPending;
   const current = navPending ? null : state.current;
@@ -304,6 +325,25 @@ export default function AnalysisScreen() {
         }
       : undefined;
 
+  // Alimento añadido a mano: entra al borrador como uno más de la lista.
+  const handleAddFood = (food: NutritionFood) => {
+    if (!current || isSaved) return;
+    setState((previous) => ({
+      ...previous,
+      current: {
+        ...current,
+        analysis: {
+          ...current.analysis,
+          foods: [...current.analysis.foods, food],
+        },
+      },
+    }));
+    setDraft({
+      id: current.id,
+      values: [...gramsTexts, formatGrams(food.grams)],
+    });
+  };
+
   const handleSave = async () => {
     if (!current || !analysis || saving) return;
     if (invalidGrams.size > 0) {
@@ -315,7 +355,12 @@ export default function AnalysisScreen() {
     }
     setSaving(true);
     try {
-      const meal = await saveMeal(analysis.foods, current.createdAt);
+      const meal = await saveMeal(
+        analysis.foods,
+        current.createdAt,
+        // Sin foto, la comida se ha apuntado entera a mano.
+        previewUri ? "photo" : "manual",
+      );
       // La pantalla pasa a mostrar lo que calculó y guardó el servidor.
       const saved: SavedAnalysis = {
         id: meal.mealId,
@@ -379,6 +424,12 @@ export default function AnalysisScreen() {
                   label="Galería"
                   icon={{ sf: "photo.on.rectangle", ion: "images-outline" }}
                   onPress={() => void handleGallery()}
+                />
+                <PrimaryButton
+                  variant="secondary"
+                  label="Añadir a mano"
+                  icon={{ sf: "square.and.pencil", ion: "create-outline" }}
+                  onPress={handleManual}
                 />
               </EmptyState>
             </View>
@@ -505,7 +556,7 @@ export default function AnalysisScreen() {
                     style={[styles.sectionTitle, { color: colors.text }]}
                     accessibilityRole="header"
                   >
-                    Alimentos detectados
+                    {previewUri ? "Alimentos detectados" : "Alimentos"}
                   </Text>
                   <Text style={[styles.count, { color: colors.textSecondary }]}>
                     {foodCount} {foodCount === 1 ? "elemento" : "elementos"}
@@ -519,7 +570,11 @@ export default function AnalysisScreen() {
                 ) : null}
               </>
             ) : null}
-            <FoodAnalysisList foods={analysis?.foods ?? []} editor={editor} />
+            {/* Sin foto y sin alimentos aún no hay nada que listar. */}
+            {foodCount > 0 || previewUri ? (
+              <FoodAnalysisList foods={analysis?.foods ?? []} editor={editor} />
+            ) : null}
+            {isSaved ? null : <AddFoodForm onAdd={handleAddFood} />}
           </View>
 
           {foodCount > 0 ? (

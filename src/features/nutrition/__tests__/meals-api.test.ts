@@ -60,6 +60,14 @@ describe("meals-api", () => {
       totals: { calories: 300, protein: 54, carbohydrates: 0, fat: 10 },
     };
 
+    it("marca la comida como manual cuando no viene de una foto", async () => {
+      respond(201, serverMeal);
+
+      await saveMeal([food()], "2026-11-21T13:11:00.000Z", "manual");
+
+      expect(sentBody().source).toBe("manual");
+    });
+
     it("envía alimento y gramos (no los nutrientes) con el token", async () => {
       respond(201, serverMeal);
 

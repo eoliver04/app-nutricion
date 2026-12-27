@@ -12,10 +12,12 @@ export type SavedMeal = {
  * Guarda la comida en el historial del servidor (`POST /meals`).
  * Solo se envían alimento y gramos: los nutrientes los recalcula el servidor.
  * Los alimentos con 0 gramos se descartan (el usuario los ha quitado).
+ * `source` es "manual" cuando la comida se apuntó sin foto.
  */
 export async function saveMeal(
   foods: NutritionFood[],
   eatenAt: string,
+  source: "photo" | "manual" = "photo",
 ): Promise<SavedMeal> {
   const items = foods
     .filter((food) => food.grams > 0)
@@ -30,7 +32,7 @@ export async function saveMeal(
   }
 
   const { status, text } = await request("POST", "/meals", {
-    source: "photo",
+    source,
     eatenAt,
     items,
   });
